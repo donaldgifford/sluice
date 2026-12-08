@@ -249,7 +249,7 @@ DESIGN-0002 posture.
       without credentials.
 - [x] Statement `AllowMirrorReadFromVPCE`: `Principal: "*"`, `s3:GetObject`,
       condition `aws:sourceVpce` in `var.vpc_endpoint_ids`.
-- [ ] Scope the anonymous read so reserved prefixes (`_quarantine/`, `_sluice/`,
+- [x] Scope the anonymous read so reserved prefixes (`_quarantine/`, `_sluice/`,
       `_meta/`) are never served.
 - [ ] Statement `DenyInsecureTransport`: deny all actions when
       `aws:SecureTransport` is false.
