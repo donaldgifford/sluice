@@ -25,13 +25,13 @@ jobs:
         env:
           BODY: ${{ github.event.pull_request.body }}
         run: |-
-          if echo "$BODY" | grep -qiE '\(critical severity\)'; then
+          if grep -qiE '\(critical severity\)' <<<"$BODY"; then
             echo "level=critical" >>"$GITHUB_OUTPUT"
-          elif echo "$BODY" | grep -qiE '\(high severity\)'; then
+          elif grep -qiE '\(high severity\)' <<<"$BODY"; then
             echo "level=high" >>"$GITHUB_OUTPUT"
-          elif echo "$BODY" | grep -qiE '\(medium severity\)'; then
+          elif grep -qiE '\(medium severity\)' <<<"$BODY"; then
             echo "level=medium" >>"$GITHUB_OUTPUT"
-          elif echo "$BODY" | grep -qiE '\(low severity\)'; then
+          elif grep -qiE '\(low severity\)' <<<"$BODY"; then
             echo "level=low" >>"$GITHUB_OUTPUT"
           else
             echo "level=" >>"$GITHUB_OUTPUT"
