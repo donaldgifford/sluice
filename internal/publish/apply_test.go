@@ -91,9 +91,9 @@ func planAgainst(t *testing.T, b Bucket, desired mirror.State) (*mirror.Plan, *A
 	if err != nil {
 		t.Fatalf("ReadActual() error: %v", err)
 	}
-	plan, err := mirror.Diff(desired, actual.State)
+	plan, err := Plan(desired, actual)
 	if err != nil {
-		t.Fatalf("Diff() error: %v", err)
+		t.Fatalf("Plan() error: %v", err)
 	}
 	return plan, actual
 }
@@ -631,5 +631,72 @@ func TestApplyWritesQuarantineRecord(t *testing.T) {
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("record = %+v, want %+v", got, want)
+	}
+}
+
+// failingDeleteBucket fails the first delete of failKey, simulating a
+// yank interrupted after its index rewrite and copies.
+type failingDeleteBucket struct {
+	*fakeBucket
+	failKey string
+	failed  bool
+}
+
+func (f *failingDeleteBucket) Delete(ctx context.Context, key string) (string, error) {
+	if key == f.failKey && !f.failed {
+		f.failed = true
+		return "", errors.New("induced delete failure")
+	}
+	return f.fakeBucket.Delete(ctx, key)
+}
+
+func TestApplyInterruptedYankConvergesOnRerun(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	fb := newFakeBucket()
+	seedRemovableVersion(fb)
+	b := &failingDeleteBucket{fakeBucket: fb, failKey: versionKey(nullSrc, "3.2.3")}
+	a, _, _ := newTestApplier(t, b)
+	plan, actual := removeOnlyPlan(t, b)
+
+	if err := a.Apply(ctx, plan, actual); err == nil {
+		t.Fatal("Apply() error = nil, want the induced delete failure")
+	}
+	// Interrupted: the index no longer lists the version, the zip is
+	// gone, and the version document is still at its serving key.
+	retry, actual := planAgainst(t, b, nullState(map[string][]string{}))
+	if len(retry.Remove) != 1 || retry.Remove[0].Version != "3.2.3" {
+		t.Fatalf("retry plan = %+v, want the unfinished yank of 3.2.3", retry)
+	}
+	if err := a.Apply(ctx, retry, actual); err != nil {
+		t.Fatalf("rerun Apply() unexpected error: %v", err)
+	}
+
+	for _, key := range []string{versionKey(nullSrc, "3.2.3"), zipKey(nullSrc, "old.zip")} {
+		if _, _, err := b.Get(ctx, key); !errors.Is(err, ErrNotFound) {
+			t.Errorf("%q still at its serving key", key)
+		}
+		if _, _, err := b.Get(ctx, quarantinePrefix+key); err != nil {
+			t.Errorf("%q missing from quarantine: %v", key, err)
+		}
+	}
+	final, _ := planAgainst(t, b, nullState(map[string][]string{}))
+	if !final.Empty() {
+		t.Errorf("plan after rerun = %+v, want empty", final)
+	}
+}
+
+func TestPlanRefetchesReapprovedPendingVersion(t *testing.T) {
+	t.Parallel()
+
+	b := newFakeBucket()
+	b.seed(indexKey(nullSrc), []byte(`{"versions":{}}`))
+	b.seed(versionKey(nullSrc, "3.2.3"),
+		[]byte(`{"archives":{"linux_amd64":{"url":"old.zip","hashes":["h1:old"]}}}`))
+
+	plan, _ := planAgainst(t, b, nullState(map[string][]string{"3.2.3": {"linux_amd64"}}))
+	if len(plan.Add) != 1 || len(plan.Remove) != 0 {
+		t.Errorf("plan = %+v, want one add and no remove", plan)
 	}
 }

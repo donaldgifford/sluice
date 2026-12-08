@@ -54,7 +54,7 @@ func computePlan(ctx context.Context, m *config.Manifest, b publish.Bucket) (*mi
 	if err != nil {
 		return nil, nil, err
 	}
-	plan, err := mirror.Diff(mirror.Desired(m), actual.State)
+	plan, err := publish.Plan(mirror.Desired(m), actual)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -75,7 +75,7 @@ func runPlan(ctx context.Context, m *config.Manifest, b publish.Bucket, opts pla
 		return err
 	}
 
-	rendered := renderPlan(plan, actual.State)
+	rendered := renderPlan(plan, actual.Observed())
 	if opts.jsonOut {
 		data, err := json.MarshalIndent(plan, "", "  ")
 		if err != nil {

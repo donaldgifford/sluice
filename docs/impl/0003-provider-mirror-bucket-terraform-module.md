@@ -194,7 +194,7 @@ every backend.
       record is how `sluice` tracks what is quarantined.
 - [x] Remove the originals from the serving path after the copies are confirmed:
       the version document and, new in this change, the zips and signatures.
-- [ ] Keep the ordering safe and re-runnable: conditional index rewrite first,
+- [x] Keep the ordering safe and re-runnable: conditional index rewrite first,
       then copy, then remove. A failed run converges on retry and never leaves a
       version listed but missing.
 - [ ] Emit a `quarantine` audit line per artifact with source key, destination
