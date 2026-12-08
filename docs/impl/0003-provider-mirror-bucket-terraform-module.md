@@ -315,7 +315,7 @@ Prove the posture on every PR without an AWS account.
       assert statement by statement, never by string match.
 - [x] Cover the conditional renders: break-glass list empty vs populated,
       `DenyPolicyMutation` on vs off, and variable-validation failures.
-- [ ] Assert `mirror_url` format (HTTPS, regional REST endpoint, trailing slash)
+- [x] Assert `mirror_url` format (HTTPS, regional REST endpoint, trailing slash)
       and the non-policy posture: versioning enabled, SSE-S3, public access
       block all true.
 - [ ] Run the suite under both Terraform and OpenTofu (Open Question 6).
