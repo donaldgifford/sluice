@@ -144,7 +144,7 @@ places where DESIGN-0002 and the spec disagree with the code.
       `DenyObjectDeletion` denies `s3:DeleteObject` to every principal.
 - [x] Amend DESIGN-0002: new home and shape, the corrected delete statement, and
       the wrapper-shape open question closed as superseded.
-- [ ] Correct `docs/sluice-spec.md` "AWS auth" (currently "Put/Get/List, no
+- [x] Correct `docs/sluice-spec.md` "AWS auth" (currently "Put/Get/List, no
       delete") to match the resolved permission set.
 - [ ] Update the workstream 2 row and deliverables map in `docs/roadmap.md`.
 

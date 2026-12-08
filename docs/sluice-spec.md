@@ -354,7 +354,11 @@ provider_installation {
 ## Behavior details
 
 - **AWS auth:** default credential chain; CI uses the publisher OIDC role
-  (Put/Get/List, no delete). `plan` needs read-only.
+  (`s3:GetObject`, `s3:PutObject`, `s3:DeleteObject`, `s3:ListBucket`; never
+  `s3:DeleteObjectVersion`, so deletes only write delete markers on a versioned
+  bucket). `plan` needs read-only (`s3:GetObject`, `s3:ListBucket`), except
+  `plan --verbose`, which runs the probe. The full contract is in
+  [`mirror-bucket-requirements.md`](mirror-bucket-requirements.md).
 - **Idempotency:** re-running a failed apply republishes staged artifacts;
   because the index is written last, consumers never observed the partial state
   and the retry converges.
