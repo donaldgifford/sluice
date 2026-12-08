@@ -241,7 +241,7 @@ DESIGN-0002 posture.
 - [x] Create `examples/terraform/mirror-bucket/` with `versions.tf` (minimum
       Terraform/OpenTofu and `hashicorp/aws` constraints), `main.tf`,
       `policy.tf`, `variables.tf`, and `outputs.tf`.
-- [ ] `main.tf`: `aws_s3_bucket`, `aws_s3_bucket_versioning` (enabled), SSE-S3
+- [x] `main.tf`: `aws_s3_bucket`, `aws_s3_bucket_versioning` (enabled), SSE-S3
       encryption configuration, `aws_s3_bucket_public_access_block` with all
       four settings true, and bucket-owner-enforced ownership controls.
 - [ ] `policy.tf`: build the policy with `jsonencode` and construct ARNs from
