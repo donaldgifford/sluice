@@ -266,7 +266,7 @@ DESIGN-0002 posture.
       Open Question 3.
 - [x] Outputs: `bucket_id`, `bucket_arn`, `mirror_url` (trailing slash), and the
       publisher policy output per Open Question 4.
-- [ ] `README.md`: what it creates, what it deliberately does not, a copy-paste
+- [x] `README.md`: what it creates, what it deliberately does not, a copy-paste
       module call, the `.terraformrc` snippet, the manifest `mirror` block, and
       extension recipes for anything left out of the minimal surface (Object
       Lock, noncurrent-version transition, access logging, cross-account
