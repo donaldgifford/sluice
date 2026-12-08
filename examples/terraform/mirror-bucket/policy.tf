@@ -5,4 +5,23 @@
 locals {
   bucket_arn  = "arn:aws:s3:::${var.bucket_name}"
   objects_arn = "${local.bucket_arn}/*"
+
+  # Statements in render order. A conditional statement is null when switched
+  # off, and nulls are dropped here.
+  policy_statements = [for s in [
+  ] : s if s != null]
+
+  bucket_policy = jsonencode({
+    Version   = "2012-10-17"
+    Statement = local.policy_statements
+  })
+}
+
+resource "aws_s3_bucket_policy" "mirror" {
+  bucket = aws_s3_bucket.mirror.id
+  policy = local.bucket_policy
+
+  # The public access block must exist first, or S3 may evaluate this policy
+  # against a bucket that still allows public policies.
+  depends_on = [aws_s3_bucket_public_access_block.mirror]
 }

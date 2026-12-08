@@ -244,7 +244,7 @@ DESIGN-0002 posture.
 - [x] `main.tf`: `aws_s3_bucket`, `aws_s3_bucket_versioning` (enabled), SSE-S3
       encryption configuration, `aws_s3_bucket_public_access_block` with all
       four settings true, and bucket-owner-enforced ownership controls.
-- [ ] `policy.tf`: build the policy with `jsonencode` and construct ARNs from
+- [x] `policy.tf`: build the policy with `jsonencode` and construct ARNs from
       `var.bucket_name`, so the rendered JSON is known at plan time and testable
       without credentials.
 - [ ] Statement `AllowMirrorReadFromVPCE`: `Principal: "*"`, `s3:GetObject`,
