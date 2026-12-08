@@ -35,6 +35,9 @@ type Actual struct {
 	Index map[string]mirror.Index
 	// ETags maps source → the index.json ETag observed at read time.
 	ETags map[string]string
+	// Quarantined lists the versions with a quarantine record, sorted.
+	// It is informational: quarantine never feeds the plan.
+	Quarantined []mirror.VersionRef
 }
 
 // ReadActual assembles the mirror's actual state. Discovery LISTs
@@ -65,6 +68,8 @@ func ReadActual(ctx context.Context, b Bucket, declared []string) (*Actual, erro
 		Docs:    make(map[string]map[string]mirror.VersionDoc),
 		Index:   make(map[string]mirror.Index),
 		ETags:   make(map[string]string),
+
+		Quarantined: quarantinedVersions(keys),
 	}
 	for _, src := range sources {
 		if err := a.readProvider(ctx, b, src); err != nil {

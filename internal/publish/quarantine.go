@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 	"time"
 
@@ -53,6 +54,34 @@ type QuarantinedArchive struct {
 
 func quarantineRecordKey(source, version string) string {
 	return quarantinePrefix + source + "/" + version + quarantineRecordSuffix
+}
+
+// quarantinedVersions parses quarantine record keys out of a full
+// bucket listing, sorted by provider then version key.
+func quarantinedVersions(keys []string) []mirror.VersionRef {
+	var refs []mirror.VersionRef
+	for _, k := range keys {
+		rest, ok := strings.CutPrefix(k, quarantinePrefix)
+		if !ok {
+			continue
+		}
+		rest, ok = strings.CutSuffix(rest, quarantineRecordSuffix)
+		if !ok {
+			continue
+		}
+		i := strings.LastIndex(rest, "/")
+		if i <= 0 {
+			continue
+		}
+		refs = append(refs, mirror.VersionRef{Provider: rest[:i], Version: rest[i+1:]})
+	}
+	slices.SortFunc(refs, func(a, b mirror.VersionRef) int {
+		if c := strings.Compare(a.Provider, b.Provider); c != 0 {
+			return c
+		}
+		return strings.Compare(a.Version, b.Version)
+	})
+	return refs
 }
 
 // yankedObject is one serving object of a yanked version. platform is

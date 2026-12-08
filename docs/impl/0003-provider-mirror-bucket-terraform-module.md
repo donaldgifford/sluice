@@ -199,7 +199,7 @@ every backend.
       version listed but missing.
 - [x] Emit a `quarantine` audit line per artifact with source key, destination
       key, and version IDs.
-- [ ] Make `plan` and the drift backstop ignore reserved `_`-prefixed keys, and
+- [x] Make `plan` and the drift backstop ignore reserved `_`-prefixed keys, and
       surface quarantined versions in `plan --verbose`.
 - [ ] Define re-approval: adding a quarantined version back to the manifest
       re-fetches and re-verifies from upstream; it never restores from
