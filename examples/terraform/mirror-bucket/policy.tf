@@ -9,7 +9,21 @@ locals {
   # Statements in render order. A conditional statement is null when switched
   # off, and nulls are dropped here.
   policy_statements = [for s in [
+    local.allow_mirror_read_from_vpce,
   ] : s if s != null]
+
+  # Terraform's network mirror client sends unauthenticated GETs, so the read
+  # is anonymous. Conditioning it on the VPC endpoint keeps it non-public.
+  allow_mirror_read_from_vpce = {
+    Sid       = "AllowMirrorReadFromVPCE"
+    Effect    = "Allow"
+    Principal = "*"
+    Action    = "s3:GetObject"
+    Resource  = local.objects_arn
+    Condition = {
+      StringEquals = { "aws:sourceVpce" = var.vpc_endpoint_ids }
+    }
+  }
 
   bucket_policy = jsonencode({
     Version   = "2012-10-17"

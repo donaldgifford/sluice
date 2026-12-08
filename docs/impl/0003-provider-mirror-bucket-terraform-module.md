@@ -247,7 +247,7 @@ DESIGN-0002 posture.
 - [x] `policy.tf`: build the policy with `jsonencode` and construct ARNs from
       `var.bucket_name`, so the rendered JSON is known at plan time and testable
       without credentials.
-- [ ] Statement `AllowMirrorReadFromVPCE`: `Principal: "*"`, `s3:GetObject`,
+- [x] Statement `AllowMirrorReadFromVPCE`: `Principal: "*"`, `s3:GetObject`,
       condition `aws:sourceVpce` in `var.vpc_endpoint_ids`.
 - [ ] Scope the anonymous read so reserved prefixes (`_quarantine/`, `_sluice/`,
       `_meta/`) are never served.
