@@ -261,7 +261,7 @@ DESIGN-0002 posture.
 - [x] Statement `DenyPolicyMutation`: deny `s3:PutBucketPolicy` and
       `s3:DeleteBucketPolicy` outside `var.policy_admin_principal_arns`; default
       on, switchable.
-- [ ] Variables with validation: `bucket_name`, `vpc_endpoint_ids` (non-empty,
+- [x] Variables with validation: `bucket_name`, `vpc_endpoint_ids` (non-empty,
       `vpce-` prefixed), the principal ARN lists, `tags`. Scope the rest per
       Open Question 3.
 - [ ] Outputs: `bucket_id`, `bucket_arn`, `mirror_url` (trailing slash), and the
