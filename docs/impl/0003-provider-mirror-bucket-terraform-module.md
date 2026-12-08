@@ -216,7 +216,10 @@ every backend.
 
 - After a yank, every byte of the yanked version exists under the quarantine
   prefix with a record, and none of it is reachable at a serving key.
-- The same behavior holds on AWS, LocalStack, and Garage.
+- The same behavior holds on AWS, LocalStack, and Garage. LocalStack verified
+  (integration suite and e2e yank leg, 2026-12-08); AWS and Garage are
+  `deferred - human required` (AWS in Phase 5; Garage needs the runbook's
+  persistent setup).
 - An interrupted yank completes on re-run with no manual cleanup.
 
 <!--docz:criteria:end-->
