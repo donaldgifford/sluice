@@ -318,7 +318,7 @@ Prove the posture on every PR without an AWS account.
 - [x] Assert `mirror_url` format (HTTPS, regional REST endpoint, trailing slash)
       and the non-policy posture: versioning enabled, SSE-S3, public access
       block all true.
-- [ ] Run the suite under both Terraform and OpenTofu (Open Question 6).
+- [x] Run the suite under both Terraform and OpenTofu (Open Question 6).
 - [ ] Add the CI job to `ci.yml`; confirm the license and secret scanners accept
       the new tree.
 - [ ] Optional LocalStack leg: create the e2e bucket from the example instead of
