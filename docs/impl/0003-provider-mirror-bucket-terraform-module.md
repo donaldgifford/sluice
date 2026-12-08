@@ -264,7 +264,7 @@ DESIGN-0002 posture.
 - [x] Variables with validation: `bucket_name`, `vpc_endpoint_ids` (non-empty,
       `vpce-` prefixed), the principal ARN lists, `tags`. Scope the rest per
       Open Question 3.
-- [ ] Outputs: `bucket_id`, `bucket_arn`, `mirror_url` (trailing slash), and the
+- [x] Outputs: `bucket_id`, `bucket_arn`, `mirror_url` (trailing slash), and the
       publisher policy output per Open Question 4.
 - [ ] `README.md`: what it creates, what it deliberately does not, a copy-paste
       module call, the `.terraformrc` snippet, the manifest `mirror` block, and
