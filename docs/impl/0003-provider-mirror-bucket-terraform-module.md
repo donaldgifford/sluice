@@ -201,7 +201,7 @@ every backend.
       key, and version IDs.
 - [x] Make `plan` and the drift backstop ignore reserved `_`-prefixed keys, and
       surface quarantined versions in `plan --verbose`.
-- [ ] Define re-approval: adding a quarantined version back to the manifest
+- [x] Define re-approval: adding a quarantined version back to the manifest
       re-fetches and re-verifies from upstream; it never restores from
       quarantine.
 - [ ] Unit tests with the fake bucket, a LocalStack integration test, and an e2e

@@ -747,3 +747,34 @@ func TestApplyAuditsEachQuarantinedObject(t *testing.T) {
 		t.Errorf("quarantine audit lines = %d, want 3", len(got))
 	}
 }
+
+func TestApplyReapprovalRefetchesFromUpstream(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	b := newFakeBucket()
+	seedRemovableVersion(b)
+	a, ff, _ := newTestApplier(t, b)
+	plan, actual := removeOnlyPlan(t, b)
+	if err := a.Apply(ctx, plan, actual); err != nil {
+		t.Fatalf("yank Apply() unexpected error: %v", err)
+	}
+
+	// Re-approve 3.2.3: it must be fetched and verified again, never
+	// restored from the quarantined copy.
+	desired := nullState(map[string][]string{"3.2.3": {"linux_amd64"}})
+	plan, actual = planAgainst(t, b, desired)
+	if len(plan.Add) != 1 {
+		t.Fatalf("re-approval plan = %+v, want one add", plan)
+	}
+	if err := a.Apply(ctx, plan, actual); err != nil {
+		t.Fatalf("re-approval Apply() unexpected error: %v", err)
+	}
+	if want := []string{nullSrc + " 3.2.3 linux_amd64"}; !slices.Equal(ff.calls, want) {
+		t.Errorf("fetch calls = %v, want %v", ff.calls, want)
+	}
+	got, _, err := b.Get(ctx, quarantinePrefix+zipKey(nullSrc, "old.zip"))
+	if err != nil || string(got) != "old zip bytes" {
+		t.Errorf("quarantined copy changed by re-approval: %q, %v", got, err)
+	}
+}
