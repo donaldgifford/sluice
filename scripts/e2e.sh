@@ -122,9 +122,10 @@ AWS_ENDPOINT_URL_S3="${S3_ENDPOINT}" \
   --cosign-key "${WORKDIR}/cosign.key" \
   --authorizing-commit "$(git -C "${REPO_ROOT}" rev-parse HEAD)"
 
-aws --endpoint-url "${ENDPOINT}" s3 cp \
-  "s3://${BUCKET}/registry.terraform.io/hashicorp/null/index.json" - \
-  | grep -q '3.2.4' || die "mirror index missing after apply"
+mirror_index="$(aws --endpoint-url "${ENDPOINT}" s3 cp \
+  "s3://${BUCKET}/registry.terraform.io/hashicorp/null/index.json" -)" \
+  || die "mirror index missing after apply"
+grep -q '3.2.4' <<<"${mirror_index}" || die "mirror index missing after apply"
 
 # --- Trust LocalStack's self-signed cert -----------------------------
 openssl s_client -connect "${HOST_PORT}" -servername localhost.localstack.cloud \
