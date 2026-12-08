@@ -3,7 +3,7 @@
 All notable changes to this project are documented here. The format is
 based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 this project adheres to [Semantic Versioning](https://semver.org/).
-## [0.0.3] - 2026-12-08
+## [unreleased]
 
 ### Features
 
@@ -14,10 +14,6 @@ this project adheres to [Semantic Versioning](https://semver.org/).
 - *(apply)* Fail-closed degraded mode with opt-in flag and retire
 - *(test)* Generalize S3 seam, add Garage degraded suite and e2e runbook
 
-### Bug Fixes
-
-- *(ci)* Avoid grep -q on pipes under pipefail
-
 ### Documentation
 
 - *(design)* Resolve DESIGN-0005 open questions all-(a), start IMPL-0002
@@ -25,6 +21,12 @@ this project adheres to [Semantic Versioning](https://semver.org/).
 - *(spec)* Document mirror endpoint surface and backend precedence
 - *(impl)* Record just-ci license-check blocker
 - *(impl)* Clear license-check blocker, scope canary as post-merge
+
+## [0.0.3] - 2026-12-08
+
+### Bug Fixes
+
+- *(ci)* Avoid grep -q on pipes under pipefail
 
 ## [0.0.2] - 2026-10-21
 
