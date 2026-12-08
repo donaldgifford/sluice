@@ -146,7 +146,16 @@ the same actions as `publisher_policy_json`, and list the role in
 ## Testing
 
 `tests/` holds `terraform test` suites that run against a mocked AWS provider:
-no credentials, no network. From this directory:
+no credentials, no network.
+
+| Suite                     | Covers                                                                |
+| ------------------------- | --------------------------------------------------------------------- |
+| `policy.tftest.hcl`       | Every default statement, compared whole after decoding the policy     |
+| `conditionals.tftest.hcl` | Exception lists empty vs populated; `DenyPolicyMutation` on and off   |
+| `validation.tftest.hcl`   | Each variable validation rejects bad input                            |
+| `bucket.tftest.hcl`       | `mirror_url` shape, versioning, SSE-S3, public access block, ACLs off |
+
+They pass under Terraform ≥ 1.7 and OpenTofu ≥ 1.8. From this directory:
 
 ```sh
 terraform init -backend=false

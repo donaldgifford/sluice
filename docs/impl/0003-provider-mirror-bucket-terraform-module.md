@@ -332,9 +332,12 @@ Prove the posture on every PR without an AWS account.
 
 #### Success Criteria
 
-- `just ci` is green locally and in CI with the new targets included.
-- Removing or weakening any policy statement fails a test.
-- No test needs AWS credentials.
+- `just ci` is green locally and in CI with the new targets included. (Verified
+  locally; the CI run follows the PR.)
+- Removing or weakening any policy statement fails a test. (Each statement is
+  compared whole against its expected object, and the default Sid list is
+  asserted exactly.)
+- No test needs AWS credentials. (Every suite uses `mock_provider "aws"`.)
 
 <!--docz:criteria:end-->
 <!--docz:phase:end-->
@@ -352,19 +355,22 @@ real AWS account and is `deferred - human required`.
 
 #### Tasks
 
-- [ ] Apply the example in a sandbox account with a real VPC endpoint.
-- [ ] Reader checks: anonymous `GET` of `index.json` succeeds through the VPCE,
-      fails off-VPCE, and fails over plain HTTP.
-- [ ] Publisher checks with the documented policy attached to a role:
-      `sluice plan`, `apply` (add), and `apply` (yank) all succeed, and the
-      probe reports full mode.
-- [ ] Integrity checks: deleting an object version is denied to the publisher; a
-      yanked `<version>.json` is still recoverable as a noncurrent version;
-      `PutBucketPolicy` is denied outside the admin list.
-- [ ] Run the e2e init oracle against the real bucket: an `init` whose only
-      provider source is `mirror_url`.
-- [ ] Record results in the requirements doc; flip DESIGN-0002 to Implemented
-      and this plan to Completed; `docz update`.
+- [ ] `deferred - human required` — Apply the example in a sandbox account with
+      a real VPC endpoint.
+- [ ] `deferred - human required` — Reader checks: anonymous `GET` of
+      `index.json` succeeds through the VPCE, fails off-VPCE, and fails over
+      plain HTTP.
+- [ ] `deferred - human required` — Publisher checks with the documented policy
+      attached to a role: `sluice plan`, `apply` (add), and `apply` (yank) all
+      succeed, and the probe reports full mode.
+- [ ] `deferred - human required` — Integrity checks: deleting an object version
+      is denied to the publisher; a yanked `<version>.json` is still recoverable
+      as a noncurrent version; `PutBucketPolicy` is denied outside the admin
+      list.
+- [ ] `deferred - human required` — Run the e2e init oracle against the real
+      bucket: an `init` whose only provider source is `mirror_url`.
+- [ ] `deferred - human required` — Record results in the requirements doc; flip
+      DESIGN-0002 to Implemented and this plan to Completed; `docz update`.
 
 <!--docz:tasks:end-->
 
@@ -407,16 +413,17 @@ real AWS account and is `deferred - human required`.
 
 ## Testing Plan
 
-- [ ] `fmt -check` and `validate` on the example, under Terraform and OpenTofu.
-- [ ] Plan-level tests asserting each policy statement, both break-glass
+- [x] `fmt -check` and `validate` on the example, under Terraform and OpenTofu.
+- [x] Plan-level tests asserting each policy statement, both break-glass
       renders, and the `DenyPolicyMutation` toggle.
-- [ ] Variable validation tests (empty `vpc_endpoint_ids`, malformed IDs).
-- [ ] Requirements doc cross-checked against the S3 calls in
+- [x] Variable validation tests (empty `vpc_endpoint_ids`, malformed IDs).
+- [x] Requirements doc cross-checked against the S3 calls in
       `cmd/sluice/bucket.go`.
 - [x] Quarantine tests: unit, LocalStack integration, and the e2e yank case.
-- [ ] `validate` on the OIDC publisher-role example.
-- [ ] `just ci` green with the new targets.
-- [ ] Live policy-evaluation checks in a sandbox account (Phase 5, deferred).
+- [x] `validate` on the OIDC publisher-role example.
+- [x] `just ci` green with the new targets.
+- [ ] `deferred - human required` — Live policy-evaluation checks in a sandbox
+      account (Phase 5, deferred).
 
 <!--docz:testing:end-->
 
