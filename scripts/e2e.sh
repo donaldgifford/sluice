@@ -164,3 +164,56 @@ grep -q 'h1:' "${WORKDIR}/tf/.terraform.lock.hcl" \
   || die "lock file missing h1 hashes"
 
 log "OK: ${TOOL} installed both canaries exclusively from the mirror"
+
+# --- Yank: quarantine, not delete ------------------------------------
+# Drop the registry.terraform.io canary from the manifest. apply must
+# move its version document, zips, and signatures to _quarantine/: a
+# fresh init pinned to it then fails, and the old zip URL is gone.
+YANK_SRC="registry.terraform.io/hashicorp/null"
+YANK_ZIP="${YANK_SRC}/terraform-provider-null_3.2.4_linux_amd64.zip"
+cat >"${WORKDIR}/manifest.hcl" <<EOF
+mirror {
+  bucket             = "${BUCKET}"
+  region             = "us-east-1"
+  platforms          = ["linux_amd64", "linux_arm64"]
+  signing_key_files  = ["${KEY_FILE}"]
+}
+
+provider "registry.opentofu.org/hashicorp/null" {
+  versions = ["3.2.4"]
+}
+EOF
+
+log "yanking ${YANK_SRC} 3.2.4"
+AWS_ENDPOINT_URL_S3="${S3_ENDPOINT}" \
+  "${SLUICE_BIN}" apply \
+  --config-file "${WORKDIR}/manifest.hcl" \
+  --auto-approve \
+  --cosign-key "${WORKDIR}/cosign.key" \
+  --authorizing-commit "$(git -C "${REPO_ROOT}" rev-parse HEAD)"
+
+if aws --endpoint-url "${ENDPOINT}" s3api head-object \
+  --bucket "${BUCKET}" --key "${YANK_ZIP}" >/dev/null 2>&1; then
+  die "yanked zip still served at ${YANK_ZIP}"
+fi
+for key in "_quarantine/${YANK_ZIP}" "_quarantine/${YANK_SRC}/3.2.4.json" \
+  "_quarantine/${YANK_SRC}/3.2.4.quarantine.json"; do
+  aws --endpoint-url "${ENDPOINT}" s3api head-object \
+    --bucket "${BUCKET}" --key "${key}" >/dev/null \
+    || die "missing quarantined object ${key}"
+done
+
+rm -rf "${WORKDIR}/tf/.terraform" "${WORKDIR}/tf/.terraform.lock.hcl"
+log "running ${TOOL} init again; it must fail on the yanked version"
+if docker run --rm \
+  --add-host localhost.localstack.cloud:host-gateway \
+  -v "${WORKDIR}/tf:/work" -w /work \
+  -v "${WORKDIR}/mirror.tfrc:/mirror.tfrc:ro" \
+  -v "${WORKDIR}/localstack.pem:/localstack.pem:ro" \
+  -e TF_CLI_CONFIG_FILE=/mirror.tfrc \
+  -e SSL_CERT_FILE=/localstack.pem \
+  "${IMAGE}" init >"${WORKDIR}/yank-init.log" 2>&1; then
+  die "init succeeded with ${YANK_SRC} 3.2.4 yanked"
+fi
+
+log "OK: yanked version quarantined and no longer installable"

@@ -204,7 +204,7 @@ every backend.
 - [x] Define re-approval: adding a quarantined version back to the manifest
       re-fetches and re-verifies from upstream; it never restores from
       quarantine.
-- [ ] Unit tests with the fake bucket, a LocalStack integration test, and an e2e
+- [x] Unit tests with the fake bucket, a LocalStack integration test, and an e2e
       case: after a yank, `init` pinned to the yanked version fails and the old
       zip URL no longer resolves.
 
@@ -408,7 +408,7 @@ real AWS account and is `deferred - human required`.
 - [ ] Variable validation tests (empty `vpc_endpoint_ids`, malformed IDs).
 - [ ] Requirements doc cross-checked against the S3 calls in
       `cmd/sluice/bucket.go`.
-- [ ] Quarantine tests: unit, LocalStack integration, and the e2e yank case.
+- [x] Quarantine tests: unit, LocalStack integration, and the e2e yank case.
 - [ ] `validate` on the OIDC publisher-role example.
 - [ ] `just ci` green with the new targets.
 - [ ] Live policy-evaluation checks in a sandbox account (Phase 5, deferred).
