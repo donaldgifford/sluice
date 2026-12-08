@@ -129,10 +129,11 @@ workflow. Everything later depends on this.
 
 - [ ] Audit `ci.yml` and `release.yml` against DESIGN-0003's "CLI repository
       pipeline" and record each line as done, changed, or dropped.
-- [ ] Decide the container image question (Open Question 2) and amend
-      DESIGN-0003 to match the outcome.
-- [ ] Decide the distribution channel (Open Question 3) and document the
-      supported install paths in the README.
+- [ ] Amend DESIGN-0003: releases are archives only, with no container image.
+- [ ] Document GitHub Releases as the public install path in the README: the
+      setup action in CI and mise's `github:` backend on developer machines.
+- [ ] Add `sluice` to our internal tool registry as well. This is for our own
+      use only: the repo is public, so the public docs do not point at it.
 - [ ] Create `actions/setup/action.yml`: inputs `version` (required, no
       `latest`) and `cosign-version`; download the release archive for the
       runner's OS/arch, verify it against the release checksums and the checksum
@@ -219,8 +220,8 @@ LocalStack before any real bucket sees them.
 
 #### Tasks
 
-- [ ] Decide where the workflows live and how the governance repo consumes them
-      (Open Question 1).
+- [ ] Create `examples/governance/` as the home for the reference pipeline: the
+      governance repo is made by copying it.
 - [ ] Manifest skeleton: a `mirror` block plus a permanent canary provider
       (`hashicorp/null`), so every apply and every drift plan verifies one real
       provider end to end.
@@ -294,7 +295,10 @@ Automate both directions of the version flow so humans only review PRs.
 - [ ] Outflow package rule that redirects `terraform-provider` lookups in
       consumer repos to the mirror datasource, so PRs can only reference
       mirrored versions.
-- [ ] Decide where the presets live (Open Question 7) and publish them.
+- [ ] Publish the inflow and outflow presets in `donaldgifford/renovate-config`.
+- [ ] Add a standard, self-contained Renovate example under
+      `examples/governance/renovate/`, based on our config but with no
+      dependency on the org presets, so other users can copy it as is.
 - [ ] Fixture tests: a sample manifest and a canned `index.json`, validated with
       `renovate-config-validator` and a local dry run.
 - [ ] Document reachability: the outflow datasource needs to read the mirror, so
@@ -411,22 +415,22 @@ infrastructure and are `deferred - human required`.
 
 ## File Changes
 
-| File                                         | Action | Description                                       |
-| -------------------------------------------- | ------ | ------------------------------------------------- |
-| `actions/setup/action.yml`                   | Create | Install and verify a pinned `sluice` and `cosign` |
-| `actions/plan-comment/action.yml`            | Create | Plan, render, sticky PR comment                   |
-| `docs/schemas/plan.schema.json`              | Create | The `plan --json` contract                        |
-| `cmd/sluice/` + `internal/` (renderer)       | Modify | Markdown plan renderer per Open Question 4        |
-| `cmd/sluice/apply*.go`, `internal/publish/`  | Modify | Run-level attestation per Open Question 5         |
-| `examples/governance/` (per Open Question 1) | Create | Manifest skeleton and reference workflows         |
-| `examples/governance/renovate/`              | Create | Inflow and outflow config with fixtures           |
-| `cmd/sluice-verifier/` (per INV-0001)        | Create | Integrity verifier                                |
-| `.github/workflows/ci.yml`                   | Modify | Action tests and reference-pipeline job           |
-| `.goreleaser.yml`                            | Modify | Verifier packaging; image if Open Question 2 says |
-| `docs/design/0003-provider-mirror-ci-*.md`   | Modify | Image, distribution, verifier shape               |
-| `docs/investigation/0001-verifier-*.md`      | Modify | Findings, conclusion, recommendation              |
-| `docs/sluice-spec.md`                        | Modify | New flags or subcommands, `_meta/` layout         |
-| `docs/runbooks/`                             | Create | Game-day and drift-response procedures            |
+| File                                        | Action | Description                                       |
+| ------------------------------------------- | ------ | ------------------------------------------------- |
+| `actions/setup/action.yml`                  | Create | Install and verify a pinned `sluice` and `cosign` |
+| `actions/plan-comment/action.yml`           | Create | Plan, render, sticky PR comment                   |
+| `docs/schemas/plan.schema.json`             | Create | The `plan --json` contract                        |
+| `cmd/sluice/` + `internal/` (renderer)      | Modify | Markdown plan renderer per Open Question 4        |
+| `cmd/sluice/apply*.go`, `internal/publish/` | Modify | Run-level attestation per Open Question 5         |
+| `examples/governance/`                      | Create | Manifest skeleton and reference workflows         |
+| `examples/governance/renovate/`             | Create | Standalone Renovate example and fixtures          |
+| `cmd/sluice-verifier/` (per INV-0001)       | Create | Integrity verifier                                |
+| `.github/workflows/ci.yml`                  | Modify | Action tests and reference-pipeline job           |
+| `.goreleaser.yml`                           | Modify | Verifier packaging                                |
+| `docs/design/0003-provider-mirror-ci-*.md`  | Modify | Image, distribution, verifier shape               |
+| `docs/investigation/0001-verifier-*.md`     | Modify | Findings, conclusion, recommendation              |
+| `docs/sluice-spec.md`                       | Modify | New flags or subcommands, `_meta/` layout         |
+| `docs/runbooks/`                            | Create | Game-day and drift-response procedures            |
 
 <!--docz:file-changes:end-->
 
@@ -470,6 +474,9 @@ infrastructure and are `deferred - human required`.
 
 1. **Where do the approved-versions workflows live, and how does the governance
    repo consume them?**
+
+   **Resolved (2026-12-08): (a).** Templates under `examples/governance/`,
+   exercised by this repo's CI.
    - a. (Recommended) As templates under `examples/governance/` in this repo
      (manifest skeleton, workflows, Renovate config), exercised by this repo's
      CI. The governance repo is created by copying them. This matches the
@@ -483,6 +490,8 @@ infrastructure and are `deferred - human required`.
 
 2. **DESIGN-0003 says the release builds a container image; this repo ships
    archives only. Which stands?**
+
+   **Resolved (2026-12-08): (a).** Archives only; DESIGN-0003 is amended.
    - a. (Recommended) Archives only. Workflows install through the setup action,
      which pins a version and verifies checksums and signature; amend
      DESIGN-0003.
@@ -492,6 +501,10 @@ infrastructure and are `deferred - human required`.
 
 3. **What is the distribution channel, given the internal tool registry RFC has
    not landed?**
+
+   **Resolved (2026-12-08): (a), plus our own registry.** GitHub Releases is the
+   documented channel. `sluice` is also added to our internal tool registry, but
+   that is not presented to other users because this repo is public.
    - a. (Recommended) GitHub Releases: the setup action in CI and mise's
      `github:` backend on developer machines. Revisit when the registry RFC
      lands.
@@ -500,6 +513,9 @@ infrastructure and are `deferred - human required`.
    - Other:
 
 4. **Where does the Markdown plan renderer live?**
+
+   **Resolved (2026-12-08): (a).** A `sluice` subcommand that reads plan JSON
+   and writes Markdown.
    - a. (Recommended) A `sluice` subcommand that reads plan JSON and writes
      Markdown. The JSON contract is what gets exercised, the renderer is
      golden-tested in Go, and the action stays a thin wrapper.
@@ -509,6 +525,8 @@ infrastructure and are `deferred - human required`.
    - Other:
 
 5. **How is the run-level apply attestation produced?**
+
+   **Resolved (2026-12-08): (a).** Natively in `sluice apply`, behind a flag.
    - a. (Recommended) Natively in `sluice apply`, behind a flag. The CLI already
      holds the cosign path and the bucket client, so it works unchanged on
      custom endpoints and can record the real outcome. This departs from the
@@ -520,6 +538,9 @@ infrastructure and are `deferred - human required`.
    - Other:
 
 6. **Which backend do the reference workflows target?**
+
+   **Resolved (2026-12-08): (a).** Backend-neutral, with AWS and Garage profiles
+   documented.
    - a. (Recommended) Backend-neutral: endpoint, path style, and credential
      source are inputs. CI proves them on LocalStack; the docs carry an AWS
      profile (OIDC role, VPC runner) and a Garage profile (static keys,
@@ -529,6 +550,10 @@ infrastructure and are `deferred - human required`.
    - Other:
 
 7. **Where do the Renovate presets live?**
+
+   **Resolved (2026-12-08): (a), plus a standalone example.** Presets live in
+   `donaldgifford/renovate-config`. This repo also ships a standard Renovate
+   example based on that config that works without the presets.
    - a. (Recommended) In `donaldgifford/renovate-config`, where the org's
      Renovate config already lives, with the fixtures and examples in this repo.
    - b. Inline in the governance template's `renovate.json` and documented for
@@ -538,6 +563,9 @@ infrastructure and are `deferred - human required`.
 8. **Does the governance repo exist, and what is it called?** DESIGN-0003 calls
    it `approved-providers`; the roadmap resolved on one governance repo holding
    the manifest and the policy library.
+
+   **Resolved (2026-12-08): (a).** Not yet; create
+   `donaldgifford/approved-providers` at the start of Phase 6.
    - a. (Recommended) Not yet. Create `donaldgifford/approved-providers` at the
      start of Phase 6, and let IMPL-0005 decide whether the policy library joins
      it.
@@ -547,6 +575,9 @@ infrastructure and are `deferred - human required`.
    - Other:
 
 9. **What do drift and verifier findings alert through?**
+
+   **Resolved (2026-12-08): (a).** A GitHub issue as the built-in sink, plus an
+   optional webhook input.
    - a. (Recommended) A GitHub issue is the only built-in sink (one drift issue,
      opened, updated, and closed by the workflow), plus an optional webhook URL
      input for paging.
@@ -555,6 +586,9 @@ infrastructure and are `deferred - human required`.
    - Other:
 
 10. **How should Phase 5 be sequenced while INV-0001 is unanswered?**
+
+    **Resolved (2026-12-08): (a).** The verifier is blocked on INV-0001, which
+    is the first task of Phase 5.
     - a. (Recommended) Treat the verifier as blocked and run INV-0001 as the
       first task of Phase 5; Phases 1–4 and 6 proceed, with the daily backstop
       as the only detection until then.

@@ -124,8 +124,8 @@ contract from the consuming side.
 
 #### Tasks
 
-- [ ] Decide the home for this slice and for the library (Open Question 1), and
-      create the layout: `policy/provider/`, `data/`, and fixture directories.
+- [ ] Create the slice under `examples/policy/` in this repo, with the layout:
+      `policy/provider/`, `data/`, and fixture directories.
 - [ ] Pin `conftest` and `opa` in `mise.toml` with Renovate annotations.
 - [ ] Confirm the parsed input shapes with `conftest parse` before writing any
       rule, as DESIGN-0004 requires: `.terraform.lock.hcl`,
@@ -185,7 +185,7 @@ structurally.
 
 #### Tasks
 
-- [ ] Decide the generator's form and home (Open Question 3) and scaffold it
+- [ ] Scaffold the generator as a standalone Go binary in the library's repo
       with `hclkit` for HCL decoding, as DESIGN-0004 specifies.
 - [ ] Define the `defs/` HCL schema for module origins: allowed registry
       hostnames, approved git organizations, and the pin requirement.
@@ -235,10 +235,14 @@ Package the library as one signed artifact and prove it evaluates as shipped.
 
 #### Tasks
 
-- [ ] Choose the registry (Open Question 2) and write its setup guide against
-      DESIGN-0004's registry contract: OCI artifact support for `conftest push`
-      / `pull`, cosign signature storage, push auth from Actions, pull auth for
-      consumers, tag immutability, and Renovate OCI datasource compatibility.
+- [ ] Use GitHub Packages (ghcr) as the registry and write its setup guide
+      against DESIGN-0004's registry contract: OCI artifact support for
+      `conftest push` / `pull`, cosign signature storage, push auth from
+      Actions, pull auth for consumers, tag immutability, and Renovate OCI
+      datasource compatibility.
+- [ ] Add worked setup examples for other registries, so users who cannot use
+      ghcr have a starting point: ECR (OIDC push from Actions) and a self-hosted
+      registry such as zot.
 - [ ] Bundle build step: `generate --check`, `opa test`, then package policies,
       data, and `bundle.yaml`.
 - [ ] Release workflow on tag: `conftest push` at the semver tag, cosign sign
@@ -290,13 +294,18 @@ bundle.
 - [ ] Atlantis pre-workflow hook that calls pull-and-verify and points the
       policy stage at the local directory, with a container-based harness that
       runs it outside Atlantis (Open Question 6).
+- [ ] Atlantis setup docs and examples for other users: a sample server-side
+      repo config with the policy stage, the pre-workflow hook wired in, where
+      the pinned digest lives, and how to verify the setup with a failing plan.
 - [ ] A reusable workflow for module repos: pull the pinned bundle, run
       `conftest test` over `*.tf` and fixture lock files, and report by code.
 - [ ] Renovate config that bumps bundle pins through the OCI datasource.
 - [ ] Version-floor rule: `warn_*` when a consumer's pinned bundle is older than
       `minimum_supported`.
-- [ ] repo-guardian integration contract per Open Question 7: the library
-      interface, the inputs it evaluates, and the bundle version it reports.
+- [ ] Open an issue in `donaldgifford/repo-guardian` describing the rule we want
+      it to support: pull the pinned bundle, verify its signature, evaluate repo
+      content (`*.tf` and lock files) against it, and warn when a repo's bundle
+      pin is older than `minimum_supported`.
 - [ ] Canary: a scheduled run of the `stable` bundle against known-good and
       known-violating fixtures.
 
@@ -366,7 +375,8 @@ The second policy domain, shipped in `warn`, and the path from `warn` to `deny`.
 
 ## File Changes
 
-Paths are relative to the library's home, which Open Question 1 decides.
+Paths are relative to the library's home: `examples/policy/` in this repo for
+the provider slice, and the governance repo for the rest.
 
 | File                                | Action | Description                                      |
 | ----------------------------------- | ------ | ------------------------------------------------ |
@@ -382,8 +392,9 @@ Paths are relative to the library's home, which Open Question 1 decides.
 | `bundle.yaml`                       | Create | Version, domains, `minimum_supported`            |
 | `testdata/` fixtures                | Create | Lock files, plan JSON, `*.tf` inputs             |
 | release and CI workflows            | Create | Test, generate check, push, sign, contract test  |
-| registry setup guide                | Create | Per Open Question 2                              |
-| Atlantis hook, reusable workflow    | Create | Consumer integration assets                      |
+| registry setup guides               | Create | ghcr, plus ECR and zot examples                  |
+| Atlantis hook, docs, examples       | Create | Hook, sample repo config, setup guide            |
+| reusable workflow                   | Create | Module-repo CI check                             |
 | `mise.toml`, `justfile` (this repo) | Modify | `conftest` / `opa` pins and targets, if hosted   |
 | `docs/roadmap.md`                   | Modify | Workstream 4 status and home                     |
 
@@ -429,6 +440,9 @@ Paths are relative to the library's home, which Open Question 1 decides.
 
 1. **Where is the library built?** The roadmap resolved on one governance repo
    for the manifest and the policy library, but that repo does not exist yet.
+
+   **Resolved (2026-12-08): (a).** The provider slice lands here under
+   `examples/policy/`; the rest is built in the governance repo.
    - a. (Recommended) Split it. The provider-allowlist slice (three rules, their
      tests, and the `sluice export` contract check) lands in this repo under
      `examples/policy/` as a tested, copyable starting point. The generator,
@@ -442,6 +456,10 @@ Paths are relative to the library's home, which Open Question 1 decides.
 
 2. **Which OCI registry?** DESIGN-0004 deferred this to "ECR or GitHub Packages"
    and asked for a setup guide per candidate.
+
+   **Resolved (2026-12-08): (a) for now, with examples for others.** ghcr is the
+   registry we use. The repo also carries setup examples for ECR and for a
+   self-hosted registry such as zot.
    - a. (Recommended) GitHub Packages (ghcr). Push works with the workflow's own
      token, there is no AWS dependency, and it matches the sandbox-free stance
      of the work so far. Write the ECR guide only if a consumer needs it.
@@ -450,6 +468,8 @@ Paths are relative to the library's home, which Open Question 1 decides.
    - Other:
 
 3. **What form does the generator take?**
+
+   **Resolved (2026-12-08): (a).** A standalone Go binary in the library's repo.
    - a. (Recommended) A standalone Go binary in the library's repo (for example
      `cmd/policygen`), built on `hclkit`. It versions with the policies it
      serves and keeps `sluice` focused on the mirror.
@@ -459,6 +479,9 @@ Paths are relative to the library's home, which Open Question 1 decides.
 
 4. **The exceptions service does not exist. What feeds `data/exceptions.json`
    meanwhile?**
+
+   **Resolved (2026-12-08): (a).** An HCL file under `defs/` is the interim
+   system of record.
    - a. (Recommended) An HCL file under `defs/` is the interim system of record:
      reviewed in PRs, rendered by the generator, with expiry enforced. ADR-0001
      holds because the JSON is still generated, and the service's export
@@ -469,6 +492,8 @@ Paths are relative to the library's home, which Open Question 1 decides.
    - Other:
 
 5. **What coverage threshold does `opa test` enforce?**
+
+   **Resolved (2026-12-08): (a).** 90%.
    - a. (Recommended) 90%. High enough that an untested rule branch fails,
      without forcing tests for unreachable helper clauses.
    - b. 100%.
@@ -476,21 +501,33 @@ Paths are relative to the library's home, which Open Question 1 decides.
    - Other:
 
 6. **How far does this plan go on the Atlantis integration?**
+
+   **Resolved (2026-12-08): (a), plus docs and examples.** Deliver the hook, the
+   fallback, and the harness, and also Atlantis setup docs and examples that
+   other users can follow. Wiring our own Atlantis stays a rollout task.
    - a. (Recommended) Deliver the hook script, the cached-fallback behavior, and
      a container harness that proves them. Wiring the hook into the real
      Atlantis deployment is a rollout task under roadmap workstream 5.
    - b. Include the Atlantis deployment change in this plan.
    - Other:
 
-7. **How far does this plan go on repo-guardian?**
-   - a. (Recommended) Deliver the pull-and-verify helper and a written
-     integration contract. The change inside repo-guardian is tracked in that
-     project.
+7. **What does this plan owe repo-guardian?** DESIGN-0004 has repo-guardian
+   evaluate repo content against the same bundle and enforce the bundle version
+   floor, which amounts to a new rule there.
+
+   **Resolved (2026-12-08): a GitHub issue.** This plan opens an issue in
+   `donaldgifford/repo-guardian` describing the rule to support. Building the
+   rule is that project's work.
+   - a. Deliver the pull-and-verify helper and a written integration contract;
+     the change inside repo-guardian is tracked in that project.
    - b. Include the repo-guardian change in this plan.
    - c. Drop repo-guardian from scope until it is ready to consume a bundle.
-   - Other:
+   - Other: an issue in repo-guardian describing the rule (chosen).
 
 8. **What are the initial allowed module origins?**
+
+   **Resolved (2026-12-08): (a).** `github.com/donaldgifford` tag-pinned git
+   sources plus a registry placeholder.
    - a. (Recommended) `git::` sources under `github.com/donaldgifford` pinned to
      a `v` tag, plus a placeholder entry for the internal module registry
      hostname. Everything else warns.
@@ -500,6 +537,9 @@ Paths are relative to the library's home, which Open Question 1 decides.
 
 9. **DESIGN-0004 refers to a violation dashboard that sizes the migration. What
    stands in for it?**
+
+   **Resolved (2026-12-08): (a).** JSON results as a CI artifact and a job
+   summary by code.
    - a. (Recommended) Structured JSON results as a CI artifact, plus a job
      summary that counts violations by code. No dashboard in this plan.
    - b. Build a dashboard as part of Phase 5.

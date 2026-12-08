@@ -22,15 +22,18 @@ created: 2026-12-08
   - [Phase 1: Requirements contract and design reconciliation](#phase-1-requirements-contract-and-design-reconciliation)
     - [Tasks](#tasks)
     - [Success Criteria](#success-criteria)
-  - [Phase 2: The example module](#phase-2-the-example-module)
+  - [Phase 2: Quarantine on yank](#phase-2-quarantine-on-yank)
     - [Tasks](#tasks-1)
     - [Success Criteria](#success-criteria-1)
-  - [Phase 3: Tests and CI wiring](#phase-3-tests-and-ci-wiring)
+  - [Phase 3: The example module](#phase-3-the-example-module)
     - [Tasks](#tasks-2)
     - [Success Criteria](#success-criteria-2)
-  - [Phase 4: Live verification and handoff](#phase-4-live-verification-and-handoff)
+  - [Phase 4: Tests and CI wiring](#phase-4-tests-and-ci-wiring)
     - [Tasks](#tasks-3)
     - [Success Criteria](#success-criteria-3)
+  - [Phase 5: Live verification and handoff](#phase-5-live-verification-and-handoff)
+    - [Tasks](#tasks-4)
+    - [Success Criteria](#success-criteria-4)
 - [File Changes](#file-changes)
 - [Testing Plan](#testing-plan)
 - [Dependencies](#dependencies)
@@ -135,10 +138,10 @@ places where DESIGN-0002 and the spec disagree with the code.
 - [ ] Document the serving contract: REST endpoint with a trailing slash, the
       `provider_installation { network_mirror { url = ... } }` block, and the
       matching `mirror` block in the manifest.
-- [ ] Resolve the delete conflict (Open Question 1): `retract`
-      (`internal/publish/apply.go`) deletes `<version>.json` on yank and the
-      probe deletes its scratch key, while DESIGN-0002's `DenyObjectDeletion`
-      denies `s3:DeleteObject` to every principal.
+- [ ] Record the delete conflict and its resolution (quarantine, Open Question
+      1): `retract` (`internal/publish/apply.go`) deletes `<version>.json` on
+      yank and the probe deletes its scratch key, while DESIGN-0002's
+      `DenyObjectDeletion` denies `s3:DeleteObject` to every principal.
 - [ ] Amend DESIGN-0002: new home and shape, the corrected delete statement, and
       the wrapper-shape open question closed as superseded.
 - [ ] Correct `docs/sluice-spec.md` "AWS auth" (currently "Put/Get/List, no
@@ -155,7 +158,8 @@ places where DESIGN-0002 and the spec disagree with the code.
   requirements doc, and no listed action is unused by the code.
 - DESIGN-0002, the spec, and the requirements doc give the same answer on
   whether the publisher may delete.
-- Open Questions 1–4 and 8 are answered.
+- The requirements doc states which reserved prefixes anonymous readers must
+  never reach.
 
 <!--docz:criteria:end-->
 <!--docz:phase:end-->
@@ -164,7 +168,66 @@ places where DESIGN-0002 and the spec disagree with the code.
 
 <!--docz:phase:start-->
 
-### Phase 2: The example module
+### Phase 2: Quarantine on yank
+
+Change what a yank does in `sluice` so that nothing is destroyed and nothing
+yanked stays installable. Today a yank rewrites `index.json`, deletes
+`<version>.json`, and leaves the zips and signatures in place at their original,
+still-fetchable keys; only degraded backends copy anything aside (to
+`_retired/`). The tasks below assume the move-to-prefix mechanism and change if
+Open Question 1 lands elsewhere.
+
+<!--docz:tasks:start-->
+
+#### Tasks
+
+- [ ] Amend the yank semantics in DESIGN-0001, the `apply` section and yank
+      runbook in `docs/sluice-spec.md`, and DESIGN-0005's `_retired/` decision,
+      so one quarantine behavior covers every backend.
+- [ ] Decide whether `_retired/` is renamed to `_quarantine/` or kept as the
+      name, and migrate any objects an existing degraded mirror already holds.
+- [ ] Extend `retract` (`internal/publish/apply.go`) to quarantine in every
+      mode: copy the version document, each platform zip, and its signing
+      outputs under the quarantine prefix at the same relative key.
+- [ ] Write a quarantine record next to them: provider, version, platforms,
+      `h1:` and SHA-256 per platform, authorizing commit, and timestamp. This
+      record is how `sluice` tracks what is quarantined.
+- [ ] Remove the originals from the serving path after the copies are confirmed:
+      the version document and, new in this change, the zips and signatures.
+- [ ] Keep the ordering safe and re-runnable: conditional index rewrite first,
+      then copy, then remove. A failed run converges on retry and never leaves a
+      version listed but missing.
+- [ ] Emit a `quarantine` audit line per artifact with source key, destination
+      key, and version IDs.
+- [ ] Make `plan` and the drift backstop ignore reserved `_`-prefixed keys, and
+      surface quarantined versions in `plan --verbose`.
+- [ ] Define re-approval: adding a quarantined version back to the manifest
+      re-fetches and re-verifies from upstream; it never restores from
+      quarantine.
+- [ ] Unit tests with the fake bucket, a LocalStack integration test, and an e2e
+      case: after a yank, `init` pinned to the yanked version fails and the old
+      zip URL no longer resolves.
+
+<!--docz:tasks:end-->
+
+<!--docz:criteria:start-->
+
+#### Success Criteria
+
+- After a yank, every byte of the yanked version exists under the quarantine
+  prefix with a record, and none of it is reachable at a serving key.
+- The same behavior holds on AWS, LocalStack, and Garage.
+- An interrupted yank completes on re-run with no manual cleanup.
+- Open Question 1 is answered before this phase starts.
+
+<!--docz:criteria:end-->
+<!--docz:phase:end-->
+
+---
+
+<!--docz:phase:start-->
+
+### Phase 3: The example module
 
 The smallest configuration that produces a serving-ready bucket with the
 DESIGN-0002 posture.
@@ -184,6 +247,8 @@ DESIGN-0002 posture.
       without credentials.
 - [ ] Statement `AllowMirrorReadFromVPCE`: `Principal: "*"`, `s3:GetObject`,
       condition `aws:sourceVpce` in `var.vpc_endpoint_ids`.
+- [ ] Scope the anonymous read so reserved prefixes (`_quarantine/`, `_sluice/`,
+      `_meta/`) are never served.
 - [ ] Statement `DenyInsecureTransport`: deny all actions when
       `aws:SecureTransport` is false.
 - [ ] Delete-protection statements as resolved in Open Question 1, including the
@@ -202,6 +267,10 @@ DESIGN-0002 posture.
       extension recipes for anything left out of the minimal surface (Object
       Lock, noncurrent-version transition, access logging, cross-account
       publisher).
+- [ ] A second small example, `examples/terraform/publisher-role-github-oidc/`:
+      an IAM role with a GitHub OIDC trust policy locked to one repo and ref,
+      with `publisher_policy_json` attached. Optional, separate from the bucket
+      example, for users who want the role created for them.
 - [ ] SPDX headers on the `.tf` files if the license check covers them.
 
 <!--docz:tasks:end-->
@@ -224,7 +293,7 @@ DESIGN-0002 posture.
 
 <!--docz:phase:start-->
 
-### Phase 3: Tests and CI wiring
+### Phase 4: Tests and CI wiring
 
 Prove the posture on every PR without an AWS account.
 
@@ -268,7 +337,7 @@ Prove the posture on every PR without an AWS account.
 
 <!--docz:phase:start-->
 
-### Phase 4: Live verification and handoff
+### Phase 5: Live verification and handoff
 
 Policy evaluation is the one thing LocalStack cannot prove. This phase needs a
 real AWS account and is `deferred - human required`.
@@ -310,19 +379,21 @@ real AWS account and is `deferred - human required`.
 
 ## File Changes
 
-| File                                           | Action | Description                                        |
-| ---------------------------------------------- | ------ | -------------------------------------------------- |
-| `docs/mirror-bucket-requirements.md`           | Create | Bucket contract: features, IAM per role, prefixes  |
-| `examples/terraform/mirror-bucket/*.tf`        | Create | The example: bucket, posture, policy, outputs      |
-| `examples/terraform/mirror-bucket/README.md`   | Create | Usage, copy-paste snippets, extension recipes      |
-| `examples/terraform/mirror-bucket/tests/`      | Create | Plan-level assertions on the rendered policy       |
-| `justfile`                                     | Modify | `tf-fmt`, `tf-validate`, `tf-test`; wire into `ci` |
-| `mise.toml`                                    | Modify | Pin `terraform` and `opentofu`                     |
-| `.github/workflows/ci.yml`                     | Modify | Terraform example job                              |
-| `docs/design/0002-provider-mirror-bucket-*.md` | Modify | New home, corrected delete statement               |
-| `docs/sluice-spec.md`                          | Modify | Publisher permission set                           |
-| `docs/roadmap.md`                              | Modify | Workstream 2 row and deliverables map              |
-| `scripts/e2e.sh`                               | Modify | Optional: bucket from the example                  |
+| File                                             | Action | Description                                        |
+| ------------------------------------------------ | ------ | -------------------------------------------------- |
+| `docs/mirror-bucket-requirements.md`             | Create | Bucket contract: features, IAM per role, prefixes  |
+| `examples/terraform/mirror-bucket/*.tf`          | Create | The example: bucket, posture, policy, outputs      |
+| `examples/terraform/mirror-bucket/README.md`     | Create | Usage, copy-paste snippets, extension recipes      |
+| `examples/terraform/mirror-bucket/tests/`        | Create | Plan-level assertions on the rendered policy       |
+| `examples/terraform/publisher-role-github-oidc/` | Create | Optional role with GitHub OIDC trust               |
+| `internal/publish/apply.go` + tests              | Modify | Quarantine on yank                                 |
+| `justfile`                                       | Modify | `tf-fmt`, `tf-validate`, `tf-test`; wire into `ci` |
+| `mise.toml`                                      | Modify | Pin `terraform` and `opentofu`                     |
+| `.github/workflows/ci.yml`                       | Modify | Terraform example job                              |
+| `docs/design/0002-provider-mirror-bucket-*.md`   | Modify | New home, corrected delete statement               |
+| `docs/sluice-spec.md`                            | Modify | Publisher permission set                           |
+| `docs/roadmap.md`                                | Modify | Workstream 2 row and deliverables map              |
+| `scripts/e2e.sh`                                 | Modify | Optional: bucket from the example                  |
 
 <!--docz:file-changes:end-->
 
@@ -336,8 +407,10 @@ real AWS account and is `deferred - human required`.
 - [ ] Variable validation tests (empty `vpc_endpoint_ids`, malformed IDs).
 - [ ] Requirements doc cross-checked against the S3 calls in
       `cmd/sluice/bucket.go`.
+- [ ] Quarantine tests: unit, LocalStack integration, and the e2e yank case.
+- [ ] `validate` on the OIDC publisher-role example.
 - [ ] `just ci` green with the new targets.
-- [ ] Live policy-evaluation checks in a sandbox account (Phase 4, deferred).
+- [ ] Live policy-evaluation checks in a sandbox account (Phase 5, deferred).
 
 <!--docz:testing:end-->
 
@@ -345,32 +418,44 @@ real AWS account and is `deferred - human required`.
 
 ## Dependencies
 
-- Answers to the open questions below; Phase 2 cannot start before 1–4.
+- Open Question 1 (quarantine mechanism), the only question still open. Phases 2
+  and 3 cannot start before it is answered.
 - IMPL-0004 for the `_meta/` prefix: if run-level attestations are written
   there, the publisher policy must allow it.
-- A sandbox AWS account with a VPC endpoint, for Phase 4 only.
+- A sandbox AWS account with a VPC endpoint, for Phase 5 only.
 - `mock_provider` support in the pinned Terraform and OpenTofu versions, if Open
-  Question 5 lands on (a). Confirm at the start of Phase 3.
+  Question 5 lands on (a). Confirm at the start of Phase 4.
 
 <!--docz:dependencies:end-->
 
 ## Open Questions
 
-1. **The design denies every delete, but `sluice` deletes on yank and in the
-   probe. How should the example's delete protection work?**
-   - a. (Recommended) Split the statement. Deny `s3:DeleteObjectVersion` to
-     everyone except `break_glass_principal_arns` (default empty, so absolute).
-     Deny `s3:DeleteObject` to everyone except a new `publisher_principal_arns`
-     list. On a versioned bucket the publisher's delete only writes a delete
-     marker, so every yanked byte stays recoverable and no code changes.
-   - b. Keep the absolute deny and change `sluice`: stop deleting
-     `<version>.json` on AWS, teach the reader to tolerate version documents
-     missing from the index, and expire probe scratch keys by lifecycle rule.
-   - c. Drop delete protection from the minimal example and document it as a
-     hardening recipe.
+1. **Yanks should quarantine, not delete (direction given 2026-12-08). Which
+   mechanism?** A yank today rewrites `index.json`, deletes `<version>.json`,
+   and leaves the zips in place and still fetchable by URL. Quarantine has to
+   take the version out of the serving path while keeping every byte, and
+   `sluice` has to be able to tell what is quarantined.
+   - a. (Recommended) Move to a `_quarantine/` prefix. Copy the version
+     document, zips, and signatures there with a quarantine record, then remove
+     the originals. This generalizes the `_retired/` path degraded backends
+     already use, so every backend behaves the same. An S3 move is a copy plus a
+     delete, so the publisher keeps `s3:DeleteObject`; on a versioned bucket
+     that only writes a delete marker. `s3:DeleteObjectVersion` is denied to
+     everyone, and anonymous reads are denied under reserved prefixes.
+   - b. Quarantine in place, with no delete permission at all. Overwrite
+     `<version>.json` with a tombstone, tag each zip as quarantined, and have
+     the bucket policy deny reads of tagged objects. The absolute delete deny
+     from DESIGN-0002 stands and probe scratch keys expire by lifecycle rule. It
+     depends on object tagging in policy conditions, which is AWS-only, so
+     Garage would keep the `_retired/` path and the two backends would differ.
+   - c. Record only. Keep today's behavior (zips stay where they are) and add a
+     quarantine record so `sluice` can report it. Nothing moves, but a yanked
+     zip stays downloadable by anyone who knows its URL.
    - Other:
 
 2. **Where does the example live?**
+
+   **Resolved (2026-12-08): (a).** `examples/terraform/mirror-bucket/`.
    - a. (Recommended) `examples/terraform/mirror-bucket/`. It reads as "copy
      this", and `.docz.yaml` already excludes `examples` from the wiki.
    - b. `terraform/modules/mirror-bucket/`, consumable directly as a pinned git
@@ -380,6 +465,9 @@ real AWS account and is `deferred - human required`.
    - Other:
 
 3. **How much of DESIGN-0002's interface goes in the minimal example?**
+
+   **Resolved (2026-12-08): (a).** Core posture only; the optional features are
+   README recipes.
    - a. (Recommended) Core posture only: versioning, SSE-S3, public access
      block, the policy statements, `mirror_url`. Object Lock, noncurrent-version
      IA transition, and access logging become short README recipes.
@@ -391,6 +479,11 @@ real AWS account and is `deferred - human required`.
 
 4. **How should the example help with the publisher role, given that it creates
    no IAM?**
+
+   **Resolved (2026-12-08): (a), plus an example of the OIDC trust.** The bucket
+   example outputs the policy documents and creates no IAM. A separate small
+   example, `examples/terraform/publisher-role-github-oidc/`, shows the role
+   with a GitHub OIDC trust for users who want it created.
    - a. (Recommended) Output a least-privilege `publisher_policy_json` and a
      read-only `planner_policy_json` scoped to this bucket, plus a README
      snippet for the GitHub OIDC trust policy. The user attaches them to a role
@@ -400,6 +493,9 @@ real AWS account and is `deferred - human required`.
    - Other:
 
 5. **How deep should the example's tests go?**
+
+   **Resolved (2026-12-08): (a).** `fmt`, `validate`, and native
+   `terraform test` with a mocked provider.
    - a. (Recommended) `fmt` + `validate` + native `terraform test` with a mocked
      provider, asserting the rendered policy statement by statement. No
      credentials, no new Go module, runs in seconds.
@@ -410,12 +506,17 @@ real AWS account and is `deferred - human required`.
    - Other:
 
 6. **Terraform only, or Terraform and OpenTofu?**
+
+   **Resolved (2026-12-08): (a).** Both, as a CI matrix.
    - a. (Recommended) Both, as a CI matrix. The repo already runs its e2e oracle
      against both.
    - b. Terraform only.
    - Other:
 
 7. **Should there be a second example for S3-compatible backends (Garage)?**
+
+   **Resolved (2026-12-08): (a).** No Garage example; the requirements doc links
+   to the runbook.
    - a. (Recommended) No. The requirements doc gets a short non-AWS section that
      links to `docs/runbooks/garage-mirror-e2e.md`; Garage has no bucket policy
      or VPCE equivalent to encode.
@@ -424,6 +525,9 @@ real AWS account and is `deferred - human required`.
 
 8. **What happens to the shared-family module DESIGN-0002 originally
    described?**
+
+   **Resolved (2026-12-08): (a).** Deferred to the shared family's own plan if
+   it is ever wanted.
    - a. (Recommended) Deferred. This example is the reference; if the shared
      family wants a `mirror-bucket` wrapper it gets its own IMPL there, checked
      against the requirements doc here.
