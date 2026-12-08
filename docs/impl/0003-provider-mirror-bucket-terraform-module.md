@@ -181,7 +181,7 @@ every backend.
 
 #### Tasks
 
-- [ ] Amend the yank semantics in DESIGN-0001, the `apply` section and yank
+- [x] Amend the yank semantics in DESIGN-0001, the `apply` section and yank
       runbook in `docs/sluice-spec.md`, and DESIGN-0005's `_retired/` decision,
       so one quarantine behavior covers every backend.
 - [ ] Replace `_retired/` with `_quarantine/` as the single prefix, and migrate
