@@ -142,7 +142,7 @@ places where DESIGN-0002 and the spec disagree with the code.
       1): `retract` (`internal/publish/apply.go`) deletes `<version>.json` on
       yank and the probe deletes its scratch key, while DESIGN-0002's
       `DenyObjectDeletion` denies `s3:DeleteObject` to every principal.
-- [ ] Amend DESIGN-0002: new home and shape, the corrected delete statement, and
+- [x] Amend DESIGN-0002: new home and shape, the corrected delete statement, and
       the wrapper-shape open question closed as superseded.
 - [ ] Correct `docs/sluice-spec.md` "AWS auth" (currently "Put/Get/List, no
       delete") to match the resolved permission set.

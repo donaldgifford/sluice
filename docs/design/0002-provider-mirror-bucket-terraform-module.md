@@ -42,6 +42,13 @@ role. The module encodes the security posture from the mirror RFC — VPC-only
 anonymous reads, immutability, HTTPS-only — so the posture is reviewed once,
 here, rather than re-derived per environment.
 
+**Amended 2026-12-08 (IMPL-0003):** the module ships as a bare-minimum, copyable
+example in the sluice repo at `examples/terraform/mirror-bucket/`, built only
+from `hashicorp/aws` resources, with the bucket contract written down in
+`docs/mirror-bucket-requirements.md`. It is no longer a wrapper in the shared
+modules family. Delete protection is split (see Resources) because `sluice`
+yanks by moving content to `_quarantine/`, which needs `s3:DeleteObject`.
+
 ## Goals and Non-Goals
 
 ### Goals
@@ -50,10 +57,12 @@ here, rather than re-derived per environment.
   set.
 - Anonymous `s3:GetObject` restricted to declared VPC endpoints; unreachable
   otherwise.
-- Deny-delete by default; optional Object Lock for stricter retention.
-- Optional publisher role (GitHub OIDC) with write-only-no-delete permissions.
-- Testable with libtftest (Terratest + LocalStack) and shipped in the shared
-  modules family.
+- Version deletion denied by default; optional Object Lock for stricter
+  retention.
+- Publisher permissions published as a policy document; deletes only write
+  delete markers.
+- Testable without AWS credentials (`terraform test` with a mocked provider) and
+  shipped as a copyable example in the sluice repo.
 
 ### Non-Goals
 
@@ -80,16 +89,22 @@ encryption is SSE-S3 by decision, not oversight.
 - `aws_s3_bucket_public_access_block` — all four settings `true`.
 - Optional Object Lock (`enable_object_lock`, creation-time only — flagged
   prominently since it cannot be retrofitted).
-- `aws_s3_bucket_policy` composed of four statements:
+- `aws_s3_bucket_policy` composed of these statements:
   1. **AllowMirrorReadFromVPCE** — `Principal: "*"`, `s3:GetObject`,
-     `Condition: aws:sourceVpce ∈ var.vpc_endpoint_ids`.
+     `Condition: aws:sourceVpce ∈ var.vpc_endpoint_ids`, never on reserved
+     `_`-prefixed keys.
   2. **DenyInsecureTransport** — deny all actions when
      `aws:SecureTransport = false`.
-  3. **DenyObjectDeletion** — deny `s3:DeleteObject` and
-     `s3:DeleteObjectVersion` to all principals, with an exception condition
+  3. **DenyObjectVersionDeletion** — deny `s3:DeleteObjectVersion` to all
+     principals, with an exception condition
      (`aws:PrincipalArn NotIn var.break_glass_principal_arns`, default empty →
      absolute deny; count-gated at render — unconditional when the list is
      empty, since an empty `NotIn` condition is invalid IAM).
+     **DenyObjectDeletion** — deny `s3:DeleteObject` outside
+     `var.publisher_principal_arns`. Amended 2026-12-08: the original statement
+     denied `s3:DeleteObject` to everyone, which breaks every yank and every
+     probe. The publisher's deletes write delete markers on this versioned
+     bucket, so no byte is ever destroyed.
   4. **DenyPolicyMutation** (optional, default on) — deny
      `s3:PutBucketPolicy`/`s3:DeleteBucketPolicy` outside
      `var.policy_admin_principal_arns`, so the deny-delete statement cannot be
@@ -103,10 +118,11 @@ encryption is SSE-S3 by decision, not oversight.
   account trail, not managed here.
 - Publisher IAM role (GitHub OIDC) assumed pre-existing and provisioned out of
   band — this module creates no IAM resources. Same-account: the role's own
-  identity policy grants its writes (`s3:PutObject`, `s3:GetObject`,
-  `s3:ListBucket`, `s3:GetBucketLocation`, no deletes) and the bucket policy
-  needs no grant for it. Cross-account: the root module adds one injected allow
-  for the role ARN. Either way the bucket-policy denies constrain it.
+  identity policy grants `s3:PutObject`, `s3:GetObject`, `s3:ListBucket`, and
+  `s3:DeleteObject` (no `s3:DeleteObjectVersion`; see
+  `docs/mirror-bucket-requirements.md`) and the bucket policy needs no grant for
+  it. Cross-account: the root module adds one injected allow for the role ARN.
+  Either way the bucket-policy denies constrain it.
 
 ### Interface
 
@@ -122,6 +138,10 @@ the publisher role is provisioned out of band and referenced directly by its
 consumers.
 
 ### Reuse of the shared S3 module family
+
+Historical (superseded 2026-12-08): the module now ships as a standalone example
+in the sluice repo. This analysis is kept for the shared family if it ever
+builds a wrapper.
 
 Reuse analysis (2026-09-14) against `modules/s3` (`bucket`, `evidence-bucket`,
 `access-logs-bucket` over `internal/core`) and `modules/iam/role`: workstream 2
@@ -199,12 +219,13 @@ None beyond S3 bucket configuration. Object layout is owned by the mirror CLI.
 
 ## Open Questions
 
-Open (2026-09-14, from the shared-family reuse analysis):
+Superseded (2026-12-08, IMPL-0003):
 
-- **Wrapper shape**: thin wrapper over `internal/core` with this design's exact
-  variable/output surface (recommended — see the reuse section) vs forking
-  `evidence-bucket`. Decide at kickoff; either way the new statements and
-  `mirror_url` are new code.
+- **Wrapper shape**: thin wrapper over `internal/core` vs forking
+  `evidence-bucket`. Superseded: the module ships as a standalone example in the
+  sluice repo, so neither applies. A shared-family wrapper, if ever wanted, gets
+  its own plan in that repo, checked against
+  `docs/mirror-bucket-requirements.md`.
 
 Resolved (2026-07-31):
 
