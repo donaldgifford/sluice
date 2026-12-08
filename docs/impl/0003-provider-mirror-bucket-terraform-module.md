@@ -271,7 +271,7 @@ DESIGN-0002 posture.
       extension recipes for anything left out of the minimal surface (Object
       Lock, noncurrent-version transition, access logging, cross-account
       publisher).
-- [ ] A second small example, `examples/terraform/publisher-role-github-oidc/`:
+- [x] A second small example, `examples/terraform/publisher-role-github-oidc/`:
       an IAM role with a GitHub OIDC trust policy locked to one repo and ref,
       with `publisher_policy_json` attached. Optional, separate from the bucket
       example, for users who want the role created for them.
