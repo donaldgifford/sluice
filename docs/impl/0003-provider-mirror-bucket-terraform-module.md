@@ -146,7 +146,7 @@ places where DESIGN-0002 and the spec disagree with the code.
       the wrapper-shape open question closed as superseded.
 - [x] Correct `docs/sluice-spec.md` "AWS auth" (currently "Put/Get/List, no
       delete") to match the resolved permission set.
-- [ ] Update the workstream 2 row and deliverables map in `docs/roadmap.md`.
+- [x] Update the workstream 2 row and deliverables map in `docs/roadmap.md`.
 
 <!--docz:tasks:end-->
 
