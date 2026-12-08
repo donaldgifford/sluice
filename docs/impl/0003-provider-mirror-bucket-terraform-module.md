@@ -238,7 +238,7 @@ DESIGN-0002 posture.
 
 #### Tasks
 
-- [ ] Create `examples/terraform/mirror-bucket/` with `versions.tf` (minimum
+- [x] Create `examples/terraform/mirror-bucket/` with `versions.tf` (minimum
       Terraform/OpenTofu and `hashicorp/aws` constraints), `main.tf`,
       `policy.tf`, `variables.tf`, and `outputs.tf`.
 - [ ] `main.tf`: `aws_s3_bucket`, `aws_s3_bucket_versioning` (enabled), SSE-S3
