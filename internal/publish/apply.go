@@ -55,8 +55,8 @@ func NewApplier(b Bucket, f Fetcher, s *Signer, log *slog.Logger, mode Mode) *Ap
 // signing outputs, write version documents, then commit with a
 // conditional index.json write — the index is written last so a
 // crash at any earlier step leaves observable state unchanged and a
-// rerun converges. Removal rewrites the index first, then deletes
-// version documents; zips stay for forensics. A conditional-write
+// rerun converges. Removal rewrites the index first, then moves the
+// version document, zips, and signing outputs to _quarantine/. A conditional-write
 // failure aborts the whole apply with [ErrConflict] (exit 3): a
 // concurrent writer invalidates every remaining assumption.
 func (a *Applier) Apply(ctx context.Context, plan *mirror.Plan, actual *Actual) (err error) {
@@ -259,15 +259,28 @@ func (a *Applier) writeVersionDocs(ctx context.Context, w *providerWork, actual 
 // consumers never see a listed-but-missing version document, and our
 // own fail-closed reader never trips on sluice-authored state. Every
 // yanked object is copied under _quarantine/ before anything is
-// deleted, on every backend, so a yank never destroys bytes.
+// deleted, on every backend, so a yank never destroys bytes. Zips and
+// signing outputs leave their serving keys first and the version
+// document last: while it remains, the reader sees an unfinished yank
+// and the next apply completes it.
 func (a *Applier) retract(ctx context.Context, w *providerWork, actual *Actual) error {
 	for _, ver := range w.removes {
-		if err := a.quarantine(ctx, w.source, ver, actual); err != nil {
-			return err
-		}
-		vid, err := a.bucket.Delete(ctx, versionKey(w.source, ver))
+		served, err := a.quarantine(ctx, w.source, ver, actual)
 		if err != nil {
 			return err
+		}
+		docKey := versionKey(w.source, ver)
+		for _, o := range served {
+			if o.key == docKey {
+				continue
+			}
+			if _, err := a.bucket.Delete(ctx, o.key); err != nil {
+				return fmt.Errorf("removing %s: %w", o.key, err)
+			}
+		}
+		vid, err := a.bucket.Delete(ctx, docKey)
+		if err != nil {
+			return fmt.Errorf("removing %s: %w", docKey, err)
 		}
 		for plat, doc := range actual.Docs[w.source][ver].Archives {
 			h1 := ""

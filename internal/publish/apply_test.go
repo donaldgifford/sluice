@@ -247,9 +247,14 @@ func TestApplyRemove(t *testing.T) {
 	if _, _, err := b.Get(context.Background(), versionKey(nullSrc, "3.2.3")); !errors.Is(err, ErrNotFound) {
 		t.Error("removed version doc still present")
 	}
-	// The zip stays for forensics.
-	if _, _, err := b.Get(context.Background(), zipKey(nullSrc, "old.zip")); err != nil {
-		t.Error("zip must never be deleted on retract")
+	// The zip leaves its serving key for quarantine, after its copy.
+	if _, _, err := b.Get(context.Background(), zipKey(nullSrc, "old.zip")); !errors.Is(err, ErrNotFound) {
+		t.Error("yanked zip still at its serving key")
+	}
+	copyOp := slices.Index(b.ops, "put "+quarantinePrefix+zipKey(nullSrc, "old.zip"))
+	zipDel := slices.Index(b.ops, "delete "+zipKey(nullSrc, "old.zip"))
+	if copyOp == -1 || zipDel == -1 || copyOp > zipDel || zipDel > delOp {
+		t.Errorf("ops = %v, want zip copy, then zip delete, then doc delete", b.ops)
 	}
 	// One retract audit line carrying the stored h1.
 	if got := strings.Count(logBuf.String(), `"action":"retract"`); got != 1 {
@@ -531,12 +536,15 @@ func TestApplyDegradedQuarantinesYankedArtifacts(t *testing.T) {
 		t.Errorf("quarantined sig = %s", got)
 	}
 
-	// Originals: doc deleted, zip stays (never deleted on retract).
-	if _, _, err := b.Get(ctx, versionKey(nullSrc, "3.2.3")); !errors.Is(err, ErrNotFound) {
-		t.Error("removed version doc still present")
-	}
-	if _, _, err := b.Get(ctx, zipKey(nullSrc, "old.zip")); err != nil {
-		t.Error("zip must never be deleted on retract")
+	// Originals all leave their serving keys.
+	for _, key := range []string{
+		versionKey(nullSrc, "3.2.3"),
+		zipKey(nullSrc, "old.zip"),
+		zipKey(nullSrc, "old.zip") + ".sig",
+	} {
+		if _, _, err := b.Get(ctx, key); !errors.Is(err, ErrNotFound) {
+			t.Errorf("%q still at its serving key", key)
+		}
 	}
 }
 

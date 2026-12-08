@@ -80,9 +80,10 @@ func yankedObjects(source, version string, doc mirror.VersionDoc) []yankedObject
 
 // quarantine copies a yanked version's document, zips, and any
 // present signing outputs under _quarantine/ at the same relative key,
-// then writes its [QuarantineRecord]. A copy failure aborts before any
-// delete, so a failed quarantine never loses bytes.
-func (a *Applier) quarantine(ctx context.Context, source, version string, actual *Actual) error {
+// then writes its [QuarantineRecord]. It returns the objects it found
+// at serving keys, which the caller removes. A copy failure aborts
+// before any delete, so a failed quarantine never loses bytes.
+func (a *Applier) quarantine(ctx context.Context, source, version string, actual *Actual) ([]yankedObject, error) {
 	doc := actual.Docs[source][version]
 	rec := QuarantineRecord{
 		Provider:          source,
@@ -91,10 +92,14 @@ func (a *Applier) quarantine(ctx context.Context, source, version string, actual
 		AuthorizingCommit: a.signer.commit,
 		QuarantinedAt:     a.now().UTC(),
 	}
+	var served []yankedObject
 	for _, o := range yankedObjects(source, version, doc) {
-		body, err := a.copyToQuarantine(ctx, o)
+		body, copied, err := a.copyToQuarantine(ctx, o)
 		if err != nil {
-			return err
+			return nil, err
+		}
+		if copied {
+			served = append(served, o)
 		}
 		if o.platform == "" {
 			continue
@@ -112,38 +117,39 @@ func (a *Applier) quarantine(ctx context.Context, source, version string, actual
 
 	body, err := json.Marshal(rec)
 	if err != nil {
-		return fmt.Errorf("encoding quarantine record for %s %s: %w", source, version, err)
+		return nil, fmt.Errorf("encoding quarantine record for %s %s: %w", source, version, err)
 	}
 	if _, err := a.bucket.Put(ctx, quarantineRecordKey(source, version), "application/json", body, Cond{}); err != nil {
-		return fmt.Errorf("writing quarantine record for %s %s: %w", source, version, err)
+		return nil, fmt.Errorf("writing quarantine record for %s %s: %w", source, version, err)
 	}
-	return nil
+	return served, nil
 }
 
 // copyToQuarantine copies o to its quarantine key and returns its
-// bytes. An original already gone (a rerun after an interrupted yank)
-// falls back to the existing copy; nil means neither exists, which is
-// normal for signing outputs a signing mode does not produce.
-func (a *Applier) copyToQuarantine(ctx context.Context, o yankedObject) ([]byte, error) {
+// bytes, reporting whether o was present at its serving key. An
+// original already gone (a rerun after an interrupted yank) falls back
+// to the existing copy; nil bytes mean neither exists, which is normal
+// for signing outputs a signing mode does not produce.
+func (a *Applier) copyToQuarantine(ctx context.Context, o yankedObject) (body []byte, copied bool, err error) {
 	dest := quarantinePrefix + o.key
-	body, _, err := a.bucket.Get(ctx, o.key)
+	body, _, err = a.bucket.Get(ctx, o.key)
 	switch {
 	case errors.Is(err, ErrNotFound):
 		body, _, err = a.bucket.Get(ctx, dest)
 		if errors.Is(err, ErrNotFound) {
-			return nil, nil
+			return nil, false, nil
 		}
 		if err != nil {
-			return nil, fmt.Errorf("quarantining %s: %w", o.key, err)
+			return nil, false, fmt.Errorf("quarantining %s: %w", o.key, err)
 		}
-		return body, nil
+		return body, false, nil
 	case err != nil:
-		return nil, fmt.Errorf("quarantining %s: %w", o.key, err)
+		return nil, false, fmt.Errorf("quarantining %s: %w", o.key, err)
 	}
 	if _, err := a.bucket.Put(ctx, dest, o.contentType, body, Cond{}); err != nil {
-		return nil, fmt.Errorf("quarantining %s: %w", o.key, err)
+		return nil, false, fmt.Errorf("quarantining %s: %w", o.key, err)
 	}
-	return body, nil
+	return body, true, nil
 }
 
 // migrateLegacyRetired moves objects under the legacy _retired/

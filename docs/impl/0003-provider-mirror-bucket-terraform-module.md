@@ -192,7 +192,7 @@ every backend.
 - [x] Write a quarantine record next to them: provider, version, platforms,
       `h1:` and SHA-256 per platform, authorizing commit, and timestamp. This
       record is how `sluice` tracks what is quarantined.
-- [ ] Remove the originals from the serving path after the copies are confirmed:
+- [x] Remove the originals from the serving path after the copies are confirmed:
       the version document and, new in this change, the zips and signatures.
 - [ ] Keep the ordering safe and re-runnable: conditional index rewrite first,
       then copy, then remove. A failed run converges on retry and never leaves a
