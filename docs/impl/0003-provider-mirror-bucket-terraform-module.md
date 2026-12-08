@@ -126,7 +126,7 @@ places where DESIGN-0002 and the spec disagree with the code.
       (`internal/publish/bucket.go`) and its S3 adapter (`cmd/sluice/bucket.go`)
       — `GetObject`, `PutObject` with `If-Match` / `If-None-Match`,
       `DeleteObject`, and list. Record the exact IAM action for each call.
-- [ ] Inventory reserved prefixes and who writes them: `_sluice/probe/`
+- [x] Inventory reserved prefixes and who writes them: `_sluice/probe/`
       (capability probe, on every `apply` and `plan --verbose`), `_retired/`
       (degraded backends only), and `_meta/` (run-level attestations,
       IMPL-0004).

@@ -33,3 +33,29 @@ Notes:
   capability probe infers versioning from write behavior.
 - `ListObjectsV2` runs over the whole bucket (empty prefix) on every `plan` and
   `apply`, to discover mirrored providers that are no longer in the manifest.
+
+## Reserved prefixes
+
+Provider content lives at `<hostname>/<namespace>/<type>/...`, the network
+mirror protocol's layout. Every key `sluice` writes outside that layout starts
+with `_`, which no registry hostname can, so reserved keys never collide with
+provider content.
+
+| Prefix           | Written by                                                   | When                                                   | Contents                                                      |
+| ---------------- | ------------------------------------------------------------ | ------------------------------------------------------ | ------------------------------------------------------------- |
+| `_sluice/probe/` | capability probe (`internal/publish/probe.go`)               | every `apply` after confirmation, and `plan --verbose` | one random scratch key per run, written then deleted          |
+| `_retired/`      | `retire` in `internal/publish/apply.go`                      | yanks on degraded (unversioned) backends only          | copies of yanked version documents, zips, and signing outputs |
+| `_meta/`         | run-level apply attestation (IMPL-0004, not yet implemented) | every apply, once implemented                          | one signed evidence object per CI run                         |
+
+IMPL-0003 Phase 2 replaces `_retired/` with `_quarantine/` and uses it on every
+backend: a yank moves the version document, zips, and signing outputs there with
+a quarantine record. Buckets should reserve `_quarantine/` now.
+
+Anonymous readers must never reach any `_`-prefixed key. Terraform never
+requests them, and serving them would expose yanked artifacts, attestation
+contents, and probe scratch data. The bucket policy scopes the anonymous read to
+exclude them.
+
+`plan --verbose` runs the probe, so it writes and deletes under
+`_sluice/probe/`. A read-only identity must run `plan` without `--verbose`, or
+be granted `s3:PutObject` and `s3:DeleteObject` on `_sluice/probe/*`.
