@@ -186,7 +186,7 @@ every backend.
       so one quarantine behavior covers every backend.
 - [x] Replace `_retired/` with `_quarantine/` as the single prefix, and migrate
       any objects an existing degraded mirror already holds under `_retired/`.
-- [ ] Extend `retract` (`internal/publish/apply.go`) to quarantine in every
+- [x] Extend `retract` (`internal/publish/apply.go`) to quarantine in every
       mode: copy the version document, each platform zip, and its signing
       outputs under the quarantine prefix at the same relative key.
 - [ ] Write a quarantine record next to them: provider, version, platforms,

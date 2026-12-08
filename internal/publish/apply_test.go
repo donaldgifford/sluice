@@ -536,7 +536,7 @@ func TestApplyDegradedQuarantinesYankedArtifacts(t *testing.T) {
 	}
 }
 
-func TestApplyFullModeDoesNotRetire(t *testing.T) {
+func TestApplyFullModeQuarantines(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.Background()
@@ -548,13 +548,13 @@ func TestApplyFullModeDoesNotRetire(t *testing.T) {
 	if err := a.Apply(ctx, plan, actual); err != nil {
 		t.Fatalf("Apply() unexpected error: %v", err)
 	}
-	keys, err := b.List(ctx, "")
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	for _, k := range keys {
-		if strings.HasPrefix(k, quarantinePrefix) {
-			t.Errorf("full-mode apply left quarantined key %q", k)
+	for _, key := range []string{
+		versionKey(nullSrc, "3.2.3"),
+		zipKey(nullSrc, "old.zip"),
+		zipKey(nullSrc, "old.zip") + ".sig",
+	} {
+		if _, _, err := b.Get(ctx, quarantinePrefix+key); err != nil {
+			t.Errorf("full-mode apply did not quarantine %q: %v", key, err)
 		}
 	}
 }

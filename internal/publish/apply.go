@@ -33,8 +33,7 @@ var uploadSuffixes = []string{".sig", ".pem", ".intoto.jsonl"}
 // Applier executes a plan against the bucket. Construct with
 // [NewApplier]. Mode selects the backend tier from [Probe]: Full
 // keeps conditional writes and versioned audit refs; Degraded warns
-// once per apply and copies yanked artifacts under _quarantine/,
-// since nothing versions them.
+// once per apply. Yanks quarantine identically in both.
 type Applier struct {
 	bucket Bucket
 	fetch  Fetcher
@@ -254,18 +253,15 @@ func (a *Applier) writeVersionDocs(ctx context.Context, w *providerWork, actual 
 	return nil
 }
 
-// retract deletes removed version documents after the index rewrite:
+// retract quarantines removed versions after the index rewrite:
 // consumers never see a listed-but-missing version document, and our
-// own fail-closed reader never trips on sluice-authored state. On
-// degraded backends yanked artifacts are copied under _quarantine/
-// first — nothing versions them, so deletion without a copy would
-// destroy the forensics record.
+// own fail-closed reader never trips on sluice-authored state. Every
+// yanked object is copied under _quarantine/ before anything is
+// deleted, on every backend, so a yank never destroys bytes.
 func (a *Applier) retract(ctx context.Context, w *providerWork, actual *Actual) error {
 	for _, ver := range w.removes {
-		if a.mode == ModeDegraded {
-			if err := a.retire(ctx, w.source, ver, actual); err != nil {
-				return err
-			}
+		if err := a.quarantine(ctx, w.source, ver, actual); err != nil {
+			return err
 		}
 		vid, err := a.bucket.Delete(ctx, versionKey(w.source, ver))
 		if err != nil {
@@ -285,12 +281,12 @@ func (a *Applier) retract(ctx context.Context, w *providerWork, actual *Actual) 
 	return nil
 }
 
-// retire copies a yanked version's document, zips, and any present
-// signing outputs under _quarantine/ before deletion — the degraded-mode
-// forensics substitute where no versions exist. Absent objects are
-// skipped (keyless signing emits no certificate); a copy failure
-// aborts before any delete, so a failed retire never loses bytes.
-func (a *Applier) retire(ctx context.Context, source, version string, actual *Actual) error {
+// quarantine copies a yanked version's document, zips, and any
+// present signing outputs under _quarantine/ at the same relative key.
+// Absent objects are skipped (keyless signing emits no certificate,
+// and a rerun finds already-removed originals gone); a copy failure
+// aborts before any delete, so a failed quarantine never loses bytes.
+func (a *Applier) quarantine(ctx context.Context, source, version string, actual *Actual) error {
 	type obj struct {
 		key         string
 		contentType string
@@ -309,10 +305,10 @@ func (a *Applier) retire(ctx context.Context, source, version string, actual *Ac
 			continue
 		}
 		if err != nil {
-			return fmt.Errorf("retiring %s: %w", o.key, err)
+			return fmt.Errorf("quarantining %s: %w", o.key, err)
 		}
 		if _, err := a.bucket.Put(ctx, quarantinePrefix+o.key, o.contentType, body, Cond{}); err != nil {
-			return fmt.Errorf("retiring %s: %w", o.key, err)
+			return fmt.Errorf("quarantining %s: %w", o.key, err)
 		}
 	}
 	return nil
