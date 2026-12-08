@@ -44,6 +44,7 @@ this project adheres to [Semantic Versioning](https://semver.org/).
 - *(examples)* Add the mirror-bucket README with usage and recipes
 - *(impl)* Record that .tf files need no SPDX headers
 - *(impl)* Record the example suite passing under Terraform and OpenTofu
+- *(impl)* Close out Phase 4 and defer Phase 5 live AWS checks
 
 ### Testing
 
