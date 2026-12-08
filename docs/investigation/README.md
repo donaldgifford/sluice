@@ -12,10 +12,14 @@ Design docs, plans, and implementation docs can reference investigations by ID
 
 ## All Investigations
 
+<!-- markdownlint-capture -->
+<!-- markdownlint-disable MD013 -->
+
 | ID       | Title                                | Status | Date       | Author         | Link                                                                                         |
 | -------- | ------------------------------------ | ------ | ---------- | -------------- | -------------------------------------------------------------------------------------------- |
 | INV-0001 | Verifier Runtime Shape and Code Home | Open   | 2026-08-02 | Donald Gifford | [0001-verifier-runtime-shape-and-code-home.md](0001-verifier-runtime-shape-and-code-home.md) |
 
+<!-- markdownlint-restore -->
 <!-- END DOCZ AUTO-GENERATED -->
 <!-- BEGIN DOCZ AUTO-GENERATED -->
 <!-- END DOCZ AUTO-GENERATED -->

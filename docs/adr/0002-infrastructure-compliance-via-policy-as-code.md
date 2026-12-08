@@ -11,6 +11,8 @@ created: 2026-07-27
 # RFC 0002: Infrastructure Compliance via Policy-as-Code
 
 <!--toc:start-->
+<!-- markdownlint-capture -->
+<!-- markdownlint-disable MD013 -->
 
 - [Summary](#summary)
 - [Problem Statement](#problem-statement)
@@ -26,7 +28,8 @@ created: 2026-07-27
 - [Risks and Mitigations](#risks-and-mitigations)
 - [Success Criteria](#success-criteria)
 - [References](#references)
-<!--toc:end-->
+  <!-- markdownlint-restore -->
+  <!--toc:end-->
 
 **Status:** Draft **Author:** Donald **Date:** 2026-07-26
 

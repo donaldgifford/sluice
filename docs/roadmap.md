@@ -23,8 +23,13 @@ tracking was split per-design (2026-08-01).
 
 - Workstream 1 is complete: IMPL-0001 is Completed and `sluice` v0.0.1 is
   released; DESIGN-0001 is Implemented.
-- Workstreams 2–4 are not yet kicked off (no per-design IMPL docs yet);
-  workstream 5 (rollout and cutover) remains gated on 1–4, so its tasks below
+- Workstreams 2–4 are planned but not started. Their implementation plans were
+  drafted here on 2026-12-08 and are waiting on review of their open questions:
+  [IMPL-0003](impl/0003-provider-mirror-bucket-terraform-module.md) (workstream
+  2), [IMPL-0004](impl/0004-provider-mirror-ci-pipelines.md) (workstream 3), and
+  [IMPL-0005](impl/0005-policy-library-generator-and-oci-distribution.md)
+  (workstream 4). Each plan's first open questions settle where its work lives.
+- Workstream 5 (rollout and cutover) remains gated on 1–4, so its tasks below
   stay unchecked.
 
 ## Sequencing
