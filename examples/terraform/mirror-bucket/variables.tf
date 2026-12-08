@@ -25,6 +25,22 @@ variable "break_glass_principal_arns" {
   default     = []
 }
 
+variable "policy_admin_principal_arns" {
+  description = <<-EOT
+    IAM principal ARNs allowed to replace or delete the bucket policy. Include
+    the identity that applies this configuration. Empty omits the
+    DenyPolicyMutation statement.
+  EOT
+  type        = list(string)
+  default     = []
+}
+
+variable "enable_policy_mutation_guard" {
+  description = "Render the DenyPolicyMutation statement when policy_admin_principal_arns is set."
+  type        = bool
+  default     = true
+}
+
 variable "tags" {
   description = "Tags applied to the bucket."
   type        = map(string)

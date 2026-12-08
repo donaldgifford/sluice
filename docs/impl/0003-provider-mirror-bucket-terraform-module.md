@@ -258,7 +258,7 @@ DESIGN-0002 posture.
       everyone except `publisher_principal_arns`. Include the break-glass
       rendering rule from DESIGN-0002 (unconditional deny when the exception
       list is empty, since an empty `NotIn` is invalid IAM).
-- [ ] Statement `DenyPolicyMutation`: deny `s3:PutBucketPolicy` and
+- [x] Statement `DenyPolicyMutation`: deny `s3:PutBucketPolicy` and
       `s3:DeleteBucketPolicy` outside `var.policy_admin_principal_arns`; default
       on, switchable.
 - [ ] Variables with validation: `bucket_name`, `vpc_endpoint_ids` (non-empty,

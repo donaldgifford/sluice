@@ -14,7 +14,23 @@ locals {
     local.deny_insecure_transport,
     local.deny_object_version_deletion,
     local.deny_object_deletion,
+    local.deny_policy_mutation,
   ] : s if s != null]
+
+  # Keeps the statements above from being quietly removed: only the listed
+  # admins may replace or delete this policy. Unlike the delete denies, an
+  # empty admin list renders nothing rather than an unconditional deny, which
+  # would lock out the Terraform that manages this bucket.
+  deny_policy_mutation = var.enable_policy_mutation_guard && length(var.policy_admin_principal_arns) > 0 ? {
+    Sid       = "DenyPolicyMutation"
+    Effect    = "Deny"
+    Principal = "*"
+    Action    = ["s3:PutBucketPolicy", "s3:DeleteBucketPolicy"]
+    Resource  = local.bucket_arn
+    Condition = {
+      ArnNotLike = { "aws:PrincipalArn" = var.policy_admin_principal_arns }
+    }
+  } : null
 
   # Delete protection, split by what each action can do (IMPL-0003 Open
   # Question 1). Both statements follow one rendering rule: an empty exception
