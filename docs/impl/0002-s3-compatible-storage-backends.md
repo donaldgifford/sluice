@@ -1,7 +1,7 @@
 ---
 id: IMPL-0002
 title: "S3-Compatible Storage Backends"
-status: Draft
+status: In Progress
 author: Donald Gifford
 created: 2026-09-15
 ---
@@ -10,7 +10,7 @@ created: 2026-09-15
 
 # IMPL-0002: S3-Compatible Storage Backends
 
-**Status:** Draft **Author:** Donald Gifford **Date:** 2026-09-15
+**Status:** In Progress **Author:** Donald Gifford **Date:** 2026-09-15
 
 <!--toc:start-->
 
@@ -40,11 +40,8 @@ created: 2026-09-15
 Implement DESIGN-0005: run `sluice` plan/apply against S3-compatible storage
 (Garage as reference) with explicit endpoint configuration, a startup capability
 probe, and fail-closed degraded modes where the backend cannot deliver AWS
-semantics. Working baseline is the recommended resolution of each design open
-question (single `mirror`-block surface, fail-closed degraded apply,
-proxy-fronted website serving, static keys, generic probe-driven support,
-`_retired/` recycle bin); Phase 1 does not depend on the open questions, Phases
-2–3 assume them.
+semantics. DESIGN-0005's open questions are resolved all-(a) (2026-09-16); this
+plan implements those resolutions. Phase 1 is independent of them.
 
 **Implements:** DESIGN-0005 (program context: `docs/roadmap.md`; storage
 alternative to workstream 1's AWS path and workstream 2's bucket module)
@@ -89,20 +86,21 @@ change when `endpoint` is null.
 
 #### Tasks
 
-- [ ] Add `endpoint` (optional string) and `path_style` (optional bool, default
+- [x] Add `endpoint` (optional string) and `path_style` (optional bool, default
       false) to the `mirror` HCL block (`internal/config/load.go`); `endpoint`
       must parse as an http(s) URL, `path_style` required true when `endpoint`
       is set.
-- [ ] Plumb through `Mirror` model (`internal/config/config.go`) with validation
+- [x] Plumb through `Mirror` model (`internal/config/config.go`) with validation
       errors matching the existing `Missing required argument` style;
       table-driven tests in `load_test.go` / `validate_test.go`.
-- [ ] Add `SLUICE_S3_ENDPOINT` / `SLUICE_S3_PATH_STYLE` overrides with
-      explicit-flags-beat-env-beats-HCL precedence.
-- [ ] Extend `newBucket` (`cmd/sluice/bucket.go`): endpoint set →
+- [x] Add `SLUICE_S3_ENDPOINT` / `SLUICE_S3_PATH_STYLE` overrides with
+      explicit-flags-beat-env-beats-HCL precedence (plus `--s3-endpoint` /
+      `--s3-path-style` flags as the explicit tier).
+- [x] Extend `newBucket` (`cmd/sluice/bucket.go`): endpoint set →
       `BaseEndpoint` + `UsePathStyle`, checksums to when-required only, static
       credential chain, no STS/account/metadata calls; refuse non-TLS endpoints
       except loopback.
-- [ ] Update `docs/sluice-spec.md` HCL schema for the two new attributes.
+- [x] Update `docs/sluice-spec.md` HCL schema for the two new attributes.
 
 #### Success Criteria
 
@@ -118,17 +116,18 @@ Probe, mode selection, fail-closed apply, and degraded audit semantics.
 
 #### Tasks
 
-- [ ] Implement the startup probe (`GetBucketVersioning` + scratch-key
-      `If-None-Match` / wrong-`If-Match` round-trip + cleanup under
-      `_sluice/probe/`); run before any read, print mode in `plan` verbose
-      output.
-- [ ] Fail-closed `apply`: refuse degraded backends pre-mutation without
+- [x] Implement the startup probe (behavioral scratch-key `If-None-Match` /
+      wrong-`If-Match` round-trip + cleanup under `_sluice/probe/` — the
+      `Bucket` interface exposes no versioning API to call); plan `--verbose`
+      probes pre-read and prints the mode, apply probes post-confirm so declined
+      and empty runs stay write-free.
+- [x] Fail-closed `apply`: refuse degraded backends pre-mutation without
       `--allow-unversioned-backend`, error naming the missing capability;
       degraded applies log the weakening to the audit trail.
-- [ ] Degraded audit refs: empty `version_id` fields; document permanent yank.
-- [ ] `_retired/` recycle-bin copy-before-delete on yank in degraded mode
+- [x] Degraded audit refs: empty `version_id` fields; document permanent yank.
+- [x] `_retired/` recycle-bin copy-before-delete on yank in degraded mode
       (retention-managed prefix).
-- [ ] Unit tests with a stubbed `Bucket` for probe outcomes, fail-closed
+- [x] Unit tests with a stubbed `Bucket` for probe outcomes, fail-closed
       refusal, and opt-in apply paths.
 
 #### Success Criteria
@@ -146,16 +145,21 @@ Prove the whole chain and hand operators the runbook.
 
 #### Tasks
 
-- [ ] Generalize the integration seam to `SLUICE_S3_ENDPOINT` (keep LocalStack
+- [x] Generalize the integration seam to `SLUICE_S3_ENDPOINT` (keep LocalStack
       as the full-mode fixture); add the degraded-profile suite runnable against
       Garage.
-- [ ] Garage e2e leg: apply to Garage, `terraform init` through the
-      website-endpoint proxy as the sole provider source.
-- [ ] Document the Caddy serving recipe (path→`Host` mapping, TLS, IP allowlist)
+- [x] Garage e2e leg: apply to Garage, `terraform init` through the
+      website-endpoint proxy as the sole provider source (origin taken from the
+      mirror-bucket module's `mirror_url`, override for Garage). Proven
+      2026-09-16 per `docs/runbooks/garage-mirror-e2e.md`.
+- [x] Document the Caddy serving recipe (path→`Host` mapping, TLS, IP allowlist)
       and the worked Garage setup (bucket, keys, grants, manifest) in the ops
       runbook.
 - [ ] Sandbox canary: one consumer on the Garage mirror with a green week of
-      drift backstop before any fleet move.
+      drift backstop before any fleet move. `deferred - human required`: needs
+      persistent Garage + proxy infrastructure and a calendar week. Post-merge
+      follow-up: it gates the fleet move, not the PR, and this plan stays In
+      Progress until it is green.
 
 #### Success Criteria
 
@@ -168,38 +172,49 @@ Prove the whole chain and hand operators the runbook.
 
 ## File Changes
 
-| File                         | Action | Description                                      |
-| ---------------------------- | ------ | ------------------------------------------------ |
-| `internal/config/load.go`    | Modify | `endpoint` / `path_style` HCL attributes         |
-| `internal/config/config.go`  | Modify | `Mirror` model fields                            |
-| `internal/config/*_test.go`  | Modify | Validation table tests                           |
-| `cmd/sluice/bucket.go`       | Modify | Endpoint/path-style/checksum wiring, TLS refusal |
-| `internal/publish/probe.go`  | Create | Capability probe, mode selection                 |
-| `internal/publish/apply.go`  | Modify | Fail-closed degraded gate, audit warning         |
-| `internal/publish/*_test.go` | Modify | Probe and degraded-path unit tests               |
-| `docs/sluice-spec.md`        | Modify | HCL schema for new attributes                    |
+| File                                          | Action | Description                                              |
+| --------------------------------------------- | ------ | -------------------------------------------------------- |
+| `internal/config/load.go`                     | Modify | `endpoint` / `path_style` HCL attributes                 |
+| `internal/config/config.go`                   | Modify | `Mirror` model fields                                    |
+| `internal/config/*_test.go`                   | Modify | Validation table tests                                   |
+| `cmd/sluice/bucket.go` + `bucket_test.go`     | Modify | Endpoint/path-style/checksum wiring, TLS refusal + tests |
+| `cmd/sluice/backend.go` + `backend_test.go`   | Create | Flags/env/HCL precedence resolution + tests              |
+| `cmd/sluice/plan*.go` `apply*.go`             | Modify | `--verbose`, `--allow-unversioned-backend`, probe gating |
+| `internal/publish/probe.go` + `probe_test.go` | Create | Capability probe, mode selection + tests                 |
+| `internal/publish/apply.go`                   | Modify | Fail-closed degraded gate, audit warning, retire         |
+| `internal/publish/*_test.go`                  | Modify | Probe and degraded-path unit tests                       |
+| `internal/publish/integration_garage_test.go` | Create | Degraded-profile suite (Garage-gated)                    |
+| `docs/sluice-spec.md`                         | Modify | HCL schema, flags, degraded semantics                    |
+| `docs/runbooks/garage-mirror-e2e.md`          | Create | Proven Garage e2e procedure                              |
 
 ## Testing Plan
 
-- [ ] Unit tests for HCL validation, probe outcome matrix, and fail-closed /
+- [x] Unit tests for HCL validation, probe outcome matrix, and fail-closed /
       opt-in apply paths (stubbed `Bucket`).
-- [ ] Integration suite green on LocalStack (full) and Garage (degraded) via the
-      generalized endpoint seam.
-- [ ] E2E init oracle green against the Garage serving origin.
-- [ ] Coverage floor holds (`just coverage-gate`); `just ci` green.
+- [x] Integration suite green on LocalStack (full) and Garage (degraded) via the
+      generalized endpoint seam (both profiles verified live 2026-09-16; they
+      skip cleanly without backend env).
+- [x] E2E init oracle green against the Garage serving origin (proven 2026-09-16
+      per `docs/runbooks/garage-mirror-e2e.md`).
+- [x] Coverage floor holds (`just coverage-gate`).
+- [x] `just ci` green (2026-12-08, go1.26.11). The earlier `license-check`
+      failure was a shell artifact: go-licenses misreads the stdlib when the
+      `go` on `PATH` is not the toolchain that built it. Run under the pinned
+      toolchain (`mise exec -- just ci`) and it passes.
+- [ ] Scope holds: every leg runs without an AWS sandbox or VPCE (plan suites,
+      LocalStack, Garage); AWS live evaluation stays deferred.
 
 ## Dependencies
 
 - Garage sandbox (bucket + publisher/reader keys) for the degraded profile and
   e2e leg.
-- DESIGN-0005 open-question resolutions (working baseline is all-(a); Phase 1 is
-  independent of them).
+- DESIGN-0005 open questions, resolved all-(a) 2026-09-16 (no longer blocking).
 - Reverse-proxy host for the serving leg (operator-provided).
 
 ## Open Questions
 
-None here — tracked in DESIGN-0005's Open Questions (six items, recommended
-resolutions recorded). This plan assumes the all-(a) baseline.
+None here — decided in DESIGN-0005's Open Questions (six items, resolved all-(a)
+2026-09-16). This plan implements those resolutions.
 
 ## References
 
