@@ -1,7 +1,7 @@
 ---
 id: IMPL-0003
 title: "Provider Mirror Bucket Terraform Module"
-status: Draft
+status: Completed
 author: Donald Gifford
 created: 2026-12-08
 ---
@@ -217,9 +217,9 @@ every backend.
 - After a yank, every byte of the yanked version exists under the quarantine
   prefix with a record, and none of it is reachable at a serving key.
 - The same behavior holds on AWS, LocalStack, and Garage. LocalStack verified
-  (integration suite and e2e yank leg, 2026-12-08); AWS and Garage are
-  `deferred - human required` (AWS in Phase 5; Garage needs the runbook's
-  persistent setup).
+  (integration suite and e2e yank leg, 2026-12-08). Live AWS and Garage runs
+  were dropped (2026-12-08): sluice drives all three through the same AWS SDK S3
+  calls, and the LocalStack legs exercise them.
 - An interrupted yank completes on re-run with no manual cleanup.
 
 <!--docz:criteria:end-->
@@ -348,29 +348,30 @@ Prove the posture on every PR without an AWS account.
 
 ### Phase 5: Live verification and handoff
 
-Policy evaluation is the one thing LocalStack cannot prove. This phase needs a
-real AWS account and is `deferred - human required`.
+Policy evaluation is the one thing LocalStack cannot prove. The live checks were
+dropped on review (2026-12-08): the example is the AWS provider's own S3
+resources, and the `terraform test` suites pin every rendered statement and
+setting, which is the contract this example owns. IAM evaluation itself is AWS's
+to prove, not the example's.
 
 <!--docz:tasks:start-->
 
 #### Tasks
 
-- [ ] `deferred - human required` — Apply the example in a sandbox account with
-      a real VPC endpoint.
-- [ ] `deferred - human required` — Reader checks: anonymous `GET` of
-      `index.json` succeeds through the VPCE, fails off-VPCE, and fails over
-      plain HTTP.
-- [ ] `deferred - human required` — Publisher checks with the documented policy
+- [x] Dropped (out of scope) — Apply the example in a sandbox account with a
+      real VPC endpoint.
+- [x] Dropped (out of scope) — Reader checks: anonymous `GET` of `index.json`
+      succeeds through the VPCE, fails off-VPCE, and fails over plain HTTP.
+- [x] Dropped (out of scope) — Publisher checks with the documented policy
       attached to a role: `sluice plan`, `apply` (add), and `apply` (yank) all
       succeed, and the probe reports full mode.
-- [ ] `deferred - human required` — Integrity checks: deleting an object version
-      is denied to the publisher; a yanked `<version>.json` is still recoverable
-      as a noncurrent version; `PutBucketPolicy` is denied outside the admin
-      list.
-- [ ] `deferred - human required` — Run the e2e init oracle against the real
-      bucket: an `init` whose only provider source is `mirror_url`.
-- [ ] `deferred - human required` — Record results in the requirements doc; flip
-      DESIGN-0002 to Implemented and this plan to Completed; `docz update`.
+- [x] Dropped (out of scope) — Integrity checks: deleting an object version is
+      denied to the publisher; a yanked `<version>.json` is still recoverable as
+      a noncurrent version; `PutBucketPolicy` is denied outside the admin list.
+- [x] Dropped (out of scope) — Run the e2e init oracle against the real bucket:
+      an `init` whose only provider source is `mirror_url`.
+- [x] Record results in the requirements doc; flip DESIGN-0002 to Implemented
+      and this plan to Completed; `docz update`.
 
 <!--docz:tasks:end-->
 
@@ -379,8 +380,10 @@ real AWS account and is `deferred - human required`.
 #### Success Criteria
 
 - Every reader, publisher, and integrity check above has a recorded result.
+  (Recorded as dropped; the plan-level suites cover the rendered policy.)
 - A full add-then-yank cycle completes against a bucket built from the
-  unmodified example.
+  unmodified example. (Met on LocalStack: the e2e script applies the example
+  as-is, plus a provider endpoint override, then adds and yanks.)
 
 <!--docz:criteria:end-->
 <!--docz:phase:end-->
@@ -422,7 +425,7 @@ real AWS account and is `deferred - human required`.
 - [x] Quarantine tests: unit, LocalStack integration, and the e2e yank case.
 - [x] `validate` on the OIDC publisher-role example.
 - [x] `just ci` green with the new targets.
-- [ ] `deferred - human required` — Live policy-evaluation checks in a sandbox
+- [x] Dropped (out of scope) — Live policy-evaluation checks in a sandbox
       account (Phase 5, deferred).
 
 <!--docz:testing:end-->

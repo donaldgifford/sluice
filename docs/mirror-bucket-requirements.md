@@ -185,3 +185,19 @@ destroying anything, and delete protection is split by what each action can do.
   destroys bytes, so nothing the publisher does is irreversible.
 - `s3:PutBucketPolicy` and `s3:DeleteBucketPolicy` are denied outside a policy
   admin list, so the delete protection cannot be quietly removed.
+
+## Verification
+
+What has been checked, and how:
+
+| Check                                                    | Where                                                                                |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| Every policy statement, compared whole after decode      | `examples/terraform/mirror-bucket/tests/policy.tftest.hcl`                           |
+| Exception lists and the policy-mutation guard            | `examples/terraform/mirror-bucket/tests/conditionals.tftest.hcl`                     |
+| Variable validation                                      | `examples/terraform/mirror-bucket/tests/validation.tftest.hcl`                       |
+| Mirror URL, versioning, SSE-S3, public access block      | `examples/terraform/mirror-bucket/tests/bucket.tftest.hcl`                           |
+| `sluice apply`, add then yank, then a mirror-only `init` | `just e2e terraform` / `just e2e tofu` on a bucket the example created in LocalStack |
+
+The suites run under Terraform and OpenTofu against a mocked provider, in CI.
+LocalStack does not evaluate bucket policy, and no live AWS run is planned: the
+example's contract is the policy and settings it renders, which the suites pin.
