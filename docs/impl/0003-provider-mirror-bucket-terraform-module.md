@@ -197,7 +197,7 @@ every backend.
 - [x] Keep the ordering safe and re-runnable: conditional index rewrite first,
       then copy, then remove. A failed run converges on retry and never leaves a
       version listed but missing.
-- [ ] Emit a `quarantine` audit line per artifact with source key, destination
+- [x] Emit a `quarantine` audit line per artifact with source key, destination
       key, and version IDs.
 - [ ] Make `plan` and the drift backstop ignore reserved `_`-prefixed keys, and
       surface quarantined versions in `plan --verbose`.

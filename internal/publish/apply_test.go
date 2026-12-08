@@ -700,3 +700,50 @@ func TestPlanRefetchesReapprovedPendingVersion(t *testing.T) {
 		t.Errorf("plan = %+v, want one add and no remove", plan)
 	}
 }
+
+func TestApplyAuditsEachQuarantinedObject(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	b := newFakeBucket()
+	seedRemovableVersion(b)
+	a, _, logBuf := newTestApplier(t, b)
+	plan, actual := removeOnlyPlan(t, b)
+
+	if err := a.Apply(ctx, plan, actual); err != nil {
+		t.Fatalf("Apply() unexpected error: %v", err)
+	}
+
+	got := map[string]map[string]any{}
+	dec := json.NewDecoder(logBuf)
+	for dec.More() {
+		var rec map[string]any
+		if err := dec.Decode(&rec); err != nil {
+			t.Fatalf("parsing log line: %v", err)
+		}
+		if rec["action"] == "quarantine" {
+			key, _ := rec["source_key"].(string)
+			got[key] = rec
+		}
+	}
+	for _, key := range []string{
+		versionKey(nullSrc, "3.2.3"),
+		zipKey(nullSrc, "old.zip"),
+		zipKey(nullSrc, "old.zip") + ".sig",
+	} {
+		rec, ok := got[key]
+		if !ok {
+			t.Errorf("no quarantine audit line for %q", key)
+			continue
+		}
+		if rec["dest_key"] != quarantinePrefix+key {
+			t.Errorf("%q dest_key = %v", key, rec["dest_key"])
+		}
+		if rec["dest_version_id"] == "" || rec["source_version_id"] == "" {
+			t.Errorf("%q missing version IDs: %v", key, rec)
+		}
+	}
+	if len(got) != 3 {
+		t.Errorf("quarantine audit lines = %d, want 3", len(got))
+	}
+}

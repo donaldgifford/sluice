@@ -58,9 +58,10 @@ func quarantineRecordKey(source, version string) string {
 // yankedObject is one serving object of a yanked version. platform is
 // set on zips only, so their bytes feed the record's SHA-256.
 type yankedObject struct {
-	key         string
-	contentType string
-	platform    string
+	key           string
+	contentType   string
+	platform      string
+	destVersionID string // set once copied
 }
 
 // yankedObjects lists a version's serving objects: the version
@@ -94,11 +95,12 @@ func (a *Applier) quarantine(ctx context.Context, source, version string, actual
 	}
 	var served []yankedObject
 	for _, o := range yankedObjects(source, version, doc) {
-		body, copied, err := a.copyToQuarantine(ctx, o)
+		body, destVID, copied, err := a.copyToQuarantine(ctx, o)
 		if err != nil {
 			return nil, err
 		}
 		if copied {
+			o.destVersionID = destVID
 			served = append(served, o)
 		}
 		if o.platform == "" {
@@ -126,30 +128,32 @@ func (a *Applier) quarantine(ctx context.Context, source, version string, actual
 }
 
 // copyToQuarantine copies o to its quarantine key and returns its
-// bytes, reporting whether o was present at its serving key. An
-// original already gone (a rerun after an interrupted yank) falls back
-// to the existing copy; nil bytes mean neither exists, which is normal
-// for signing outputs a signing mode does not produce.
-func (a *Applier) copyToQuarantine(ctx context.Context, o yankedObject) (body []byte, copied bool, err error) {
+// bytes and the copy's version ID, reporting whether o was present at
+// its serving key. An original already gone (a rerun after an
+// interrupted yank) falls back to the existing copy; nil bytes mean
+// neither exists, which is normal for signing outputs a signing mode
+// does not produce.
+func (a *Applier) copyToQuarantine(ctx context.Context, o yankedObject) (body []byte, destVID string, copied bool, err error) {
 	dest := quarantinePrefix + o.key
 	body, _, err = a.bucket.Get(ctx, o.key)
 	switch {
 	case errors.Is(err, ErrNotFound):
 		body, _, err = a.bucket.Get(ctx, dest)
 		if errors.Is(err, ErrNotFound) {
-			return nil, false, nil
+			return nil, "", false, nil
 		}
 		if err != nil {
-			return nil, false, fmt.Errorf("quarantining %s: %w", o.key, err)
+			return nil, "", false, fmt.Errorf("quarantining %s: %w", o.key, err)
 		}
-		return body, false, nil
+		return body, "", false, nil
 	case err != nil:
-		return nil, false, fmt.Errorf("quarantining %s: %w", o.key, err)
+		return nil, "", false, fmt.Errorf("quarantining %s: %w", o.key, err)
 	}
-	if _, err := a.bucket.Put(ctx, dest, o.contentType, body, Cond{}); err != nil {
-		return nil, false, fmt.Errorf("quarantining %s: %w", o.key, err)
+	destVID, err = a.bucket.Put(ctx, dest, o.contentType, body, Cond{})
+	if err != nil {
+		return nil, "", false, fmt.Errorf("quarantining %s: %w", o.key, err)
 	}
-	return body, true, nil
+	return body, destVID, true, nil
 }
 
 // migrateLegacyRetired moves objects under the legacy _retired/

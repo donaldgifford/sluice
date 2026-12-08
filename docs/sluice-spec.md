@@ -320,6 +320,23 @@ Every publish/retract emits one structured log line (the ingest audit trail):
 }
 ```
 
+A yank also emits one `quarantine` line per object it moves (the version
+document, each zip, and each signing output), carrying where the object was
+served, where its copy lives, and both version IDs (the copy's, and the delete
+marker's that removed the original; empty on unversioned backends):
+
+```json
+{
+  "action": "quarantine",
+  "provider": "registry.terraform.io/hashicorp/aws",
+  "version": "6.1.0",
+  "source_key": "registry.terraform.io/hashicorp/aws/terraform-provider-aws_6.1.0_linux_amd64.zip",
+  "dest_key": "_quarantine/registry.terraform.io/hashicorp/aws/terraform-provider-aws_6.1.0_linux_amd64.zip",
+  "dest_version_id": "...",
+  "source_version_id": "..."
+}
+```
+
 ### `export`
 
 Emits the canonical JSON projection of desired state — no network, no side

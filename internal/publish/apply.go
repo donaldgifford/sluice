@@ -270,18 +270,31 @@ func (a *Applier) retract(ctx context.Context, w *providerWork, actual *Actual) 
 			return err
 		}
 		docKey := versionKey(w.source, ver)
+		docEntry := &quarantineEntry{
+			provider: w.source, version: ver,
+			sourceKey: docKey, destKey: quarantinePrefix + docKey,
+		}
 		for _, o := range served {
 			if o.key == docKey {
+				docEntry.destVersionID = o.destVersionID
 				continue
 			}
-			if _, err := a.bucket.Delete(ctx, o.key); err != nil {
+			vid, err := a.bucket.Delete(ctx, o.key)
+			if err != nil {
 				return fmt.Errorf("removing %s: %w", o.key, err)
 			}
+			a.auditQuarantine(ctx, &quarantineEntry{
+				provider: w.source, version: ver,
+				sourceKey: o.key, destKey: quarantinePrefix + o.key,
+				destVersionID: o.destVersionID, sourceVersionID: vid,
+			})
 		}
 		vid, err := a.bucket.Delete(ctx, docKey)
 		if err != nil {
 			return fmt.Errorf("removing %s: %w", docKey, err)
 		}
+		docEntry.sourceVersionID = vid
+		a.auditQuarantine(ctx, docEntry)
 		for plat, doc := range actual.Docs[w.source][ver].Archives {
 			h1 := ""
 			if len(doc.Hashes) > 0 {
