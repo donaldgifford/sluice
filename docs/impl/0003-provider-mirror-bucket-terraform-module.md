@@ -174,8 +174,8 @@ Change what a yank does in `sluice` so that nothing is destroyed and nothing
 yanked stays installable. Today a yank rewrites `index.json`, deletes
 `<version>.json`, and leaves the zips and signatures in place at their original,
 still-fetchable keys; only degraded backends copy anything aside (to
-`_retired/`). The tasks below assume the move-to-prefix mechanism and change if
-Open Question 1 lands elsewhere.
+`_retired/`). Per Open Question 1, a yank moves everything to `_quarantine/` on
+every backend.
 
 <!--docz:tasks:start-->
 
@@ -184,8 +184,8 @@ Open Question 1 lands elsewhere.
 - [ ] Amend the yank semantics in DESIGN-0001, the `apply` section and yank
       runbook in `docs/sluice-spec.md`, and DESIGN-0005's `_retired/` decision,
       so one quarantine behavior covers every backend.
-- [ ] Decide whether `_retired/` is renamed to `_quarantine/` or kept as the
-      name, and migrate any objects an existing degraded mirror already holds.
+- [ ] Replace `_retired/` with `_quarantine/` as the single prefix, and migrate
+      any objects an existing degraded mirror already holds under `_retired/`.
 - [ ] Extend `retract` (`internal/publish/apply.go`) to quarantine in every
       mode: copy the version document, each platform zip, and its signing
       outputs under the quarantine prefix at the same relative key.
@@ -218,7 +218,6 @@ Open Question 1 lands elsewhere.
   prefix with a record, and none of it is reachable at a serving key.
 - The same behavior holds on AWS, LocalStack, and Garage.
 - An interrupted yank completes on re-run with no manual cleanup.
-- Open Question 1 is answered before this phase starts.
 
 <!--docz:criteria:end-->
 <!--docz:phase:end-->
@@ -251,9 +250,11 @@ DESIGN-0002 posture.
       `_meta/`) are never served.
 - [ ] Statement `DenyInsecureTransport`: deny all actions when
       `aws:SecureTransport` is false.
-- [ ] Delete-protection statements as resolved in Open Question 1, including the
-      break-glass rendering rule from DESIGN-0002 (unconditional deny when the
-      exception list is empty, since an empty `NotIn` is invalid IAM).
+- [ ] Delete protection per Open Question 1: deny `s3:DeleteObjectVersion` to
+      everyone outside the break-glass list, and deny `s3:DeleteObject` to
+      everyone except `publisher_principal_arns`. Include the break-glass
+      rendering rule from DESIGN-0002 (unconditional deny when the exception
+      list is empty, since an empty `NotIn` is invalid IAM).
 - [ ] Statement `DenyPolicyMutation`: deny `s3:PutBucketPolicy` and
       `s3:DeleteBucketPolicy` outside `var.policy_admin_principal_arns`; default
       on, switchable.
@@ -418,8 +419,8 @@ real AWS account and is `deferred - human required`.
 
 ## Dependencies
 
-- Open Question 1 (quarantine mechanism), the only question still open. Phases 2
-  and 3 cannot start before it is answered.
+- The `sluice` release that carries Phase 2, before the example's delete
+  protection can be verified end to end.
 - IMPL-0004 for the `_meta/` prefix: if run-level attestations are written
   there, the publisher policy must allow it.
 - A sandbox AWS account with a VPC endpoint, for Phase 5 only.
@@ -435,6 +436,11 @@ real AWS account and is `deferred - human required`.
    and leaves the zips in place and still fetchable by URL. Quarantine has to
    take the version out of the serving path while keeping every byte, and
    `sluice` has to be able to tell what is quarantined.
+
+   **Resolved (2026-12-08): (a).** Move to `_quarantine/`. The publisher keeps
+   `s3:DeleteObject` (delete markers only on a versioned bucket),
+   `s3:DeleteObjectVersion` is denied to everyone, and reserved prefixes are
+   never served to anonymous readers.
    - a. (Recommended) Move to a `_quarantine/` prefix. Copy the version
      document, zips, and signatures there with a quarantine record, then remove
      the originals. This generalizes the `_retired/` path degraded backends
