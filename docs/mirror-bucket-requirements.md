@@ -59,3 +59,63 @@ exclude them.
 `plan --verbose` runs the probe, so it writes and deletes under
 `_sluice/probe/`. A read-only identity must run `plan` without `--verbose`, or
 be granted `s3:PutObject` and `s3:DeleteObject` on `_sluice/probe/*`.
+
+## Role profiles
+
+Three identities touch the bucket. Each needs exactly the actions below, all
+scoped to the mirror bucket (`arn:aws:s3:::<bucket>` for `s3:ListBucket`,
+`arn:aws:s3:::<bucket>/*` for the object actions).
+
+### Publisher (`sluice apply`)
+
+The CI identity that runs `apply` on merge. On AWS this is the GitHub OIDC role
+provisioned out of band; on S3-compatible backends it is a static access key.
+
+| Action            | Why                                                                                    |
+| ----------------- | -------------------------------------------------------------------------------------- |
+| `s3:ListBucket`   | discovery of mirrored providers                                                        |
+| `s3:GetObject`    | reading indexes and version documents; reading artifacts to copy them on yank          |
+| `s3:PutObject`    | zips, signing outputs, version documents, conditional index writes, probe, yank copies |
+| `s3:DeleteObject` | removing yanked artifacts from serving keys; deleting the probe scratch key            |
+
+The publisher must not hold `s3:DeleteObjectVersion`, any bucket-policy action,
+or any bucket-configuration action. On a versioned bucket its deletes only write
+delete markers, so nothing it does destroys data.
+
+### Planner (`sluice plan`, drift backstop)
+
+Read-only. Used for PR plans and the daily drift backstop.
+
+| Action          | Why                                   |
+| --------------- | ------------------------------------- |
+| `s3:ListBucket` | discovery of mirrored providers       |
+| `s3:GetObject`  | reading indexes and version documents |
+
+Run `plan` without `--verbose` under this identity (see
+[Reserved prefixes](#reserved-prefixes)).
+
+### Reader (Terraform and OpenTofu installs)
+
+Anonymous. Terraform's network mirror client sends unauthenticated HTTPS `GET`
+requests, so the bucket grants `s3:GetObject` to `Principal: "*"`, restricted
+to:
+
+- requests arriving through the declared VPC endpoints (`aws:sourceVpce`), so
+  the grant is not public and Block Public Access stays fully on; and
+- non-reserved keys only (no `_`-prefixed key is ever served).
+
+The reader needs no `s3:ListBucket`: the protocol fetches known paths only.
+
+## Bucket features
+
+| Feature                      | Required for | Why                                                                                                                                       |
+| ---------------------------- | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Object versioning            | full mode    | audit lines carry S3 version IDs, and deletes become recoverable delete markers. The probe treats a `Put` with no version ID as degraded. |
+| Honored write preconditions  | full mode    | the conditional `index.json` write is the single-writer guarantee. The probe treats an ignored `If-None-Match` or `If-Match` as degraded. |
+| SSE-S3 (or no encryption)    | all modes    | anonymous readers cannot decrypt SSE-KMS objects, so KMS encryption breaks every install.                                                 |
+| HTTPS only                   | all modes    | Terraform validates `h1:` hashes but the transport must still be TLS; deny `aws:SecureTransport = false`.                                 |
+| All four Block Public Access | AWS          | a policy conditioned on `aws:sourceVpce` is evaluated as non-public, so nothing needs to be relaxed.                                      |
+
+A backend without versioning or with ignored preconditions runs in degraded
+mode: `apply` refuses it unless `--allow-unversioned-backend` is passed (see
+DESIGN-0005).

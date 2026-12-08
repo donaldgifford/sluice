@@ -130,7 +130,7 @@ places where DESIGN-0002 and the spec disagree with the code.
       (capability probe, on every `apply` and `plan --verbose`), `_retired/`
       (degraded backends only), and `_meta/` (run-level attestations,
       IMPL-0004).
-- [ ] Write `docs/mirror-bucket-requirements.md` with three role profiles:
+- [x] Write `docs/mirror-bucket-requirements.md` with three role profiles:
       publisher (`apply`), planner (`plan` and the drift backstop, read-only),
       and reader (anonymous Terraform installs). Include the bucket features
       each mode needs: versioning for full mode, honored write preconditions,
