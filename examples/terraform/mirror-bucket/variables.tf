@@ -8,6 +8,23 @@ variable "vpc_endpoint_ids" {
   type        = list(string)
 }
 
+variable "publisher_principal_arns" {
+  description = <<-EOT
+    IAM principal ARNs that run `sluice apply` and may call s3:DeleteObject
+    (delete markers only). Empty denies s3:DeleteObject to everyone, and every
+    `sluice apply` then fails at its capability probe, so set this to your
+    publisher role.
+  EOT
+  type        = list(string)
+  default     = []
+}
+
+variable "break_glass_principal_arns" {
+  description = "IAM principal ARNs exempt from the s3:DeleteObjectVersion deny. Empty (the default) makes the deny absolute."
+  type        = list(string)
+  default     = []
+}
+
 variable "tags" {
   description = "Tags applied to the bucket."
   type        = map(string)

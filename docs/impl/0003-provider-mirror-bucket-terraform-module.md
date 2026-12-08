@@ -253,7 +253,7 @@ DESIGN-0002 posture.
       `_meta/`) are never served.
 - [x] Statement `DenyInsecureTransport`: deny all actions when
       `aws:SecureTransport` is false.
-- [ ] Delete protection per Open Question 1: deny `s3:DeleteObjectVersion` to
+- [x] Delete protection per Open Question 1: deny `s3:DeleteObjectVersion` to
       everyone outside the break-glass list, and deny `s3:DeleteObject` to
       everyone except `publisher_principal_arns`. Include the break-glass
       rendering rule from DESIGN-0002 (unconditional deny when the exception

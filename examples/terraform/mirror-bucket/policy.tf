@@ -12,7 +12,44 @@ locals {
     local.allow_mirror_read_from_vpce,
     local.deny_anonymous_reserved_read,
     local.deny_insecure_transport,
+    local.deny_object_version_deletion,
+    local.deny_object_deletion,
   ] : s if s != null]
+
+  # Delete protection, split by what each action can do (IMPL-0003 Open
+  # Question 1). Both statements follow one rendering rule: an empty exception
+  # list renders an unconditional deny, because an empty ArnNotLike condition is
+  # invalid IAM.
+
+  # s3:DeleteObjectVersion is the only action that destroys bytes. Nobody
+  # outside the break-glass list may use it; the default empty list makes the
+  # deny absolute.
+  deny_object_version_deletion = merge({
+    Sid       = "DenyObjectVersionDeletion"
+    Effect    = "Deny"
+    Principal = "*"
+    Action    = "s3:DeleteObjectVersion"
+    Resource  = local.objects_arn
+    }, length(var.break_glass_principal_arns) == 0 ? {} : {
+    Condition = {
+      ArnNotLike = { "aws:PrincipalArn" = var.break_glass_principal_arns }
+    }
+  })
+
+  # s3:DeleteObject only writes a delete marker on this versioned bucket. The
+  # publisher needs it to move yanked versions to _quarantine/ and to remove
+  # its probe scratch key; everyone else is denied.
+  deny_object_deletion = merge({
+    Sid       = "DenyObjectDeletion"
+    Effect    = "Deny"
+    Principal = "*"
+    Action    = "s3:DeleteObject"
+    Resource  = local.objects_arn
+    }, length(var.publisher_principal_arns) == 0 ? {} : {
+    Condition = {
+      ArnNotLike = { "aws:PrincipalArn" = var.publisher_principal_arns }
+    }
+  })
 
   deny_insecure_transport = {
     Sid       = "DenyInsecureTransport"
