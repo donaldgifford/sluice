@@ -309,7 +309,7 @@ Prove the posture on every PR without an AWS account.
 
 - [x] Pin `terraform` and `opentofu` in `mise.toml` with Renovate annotations
       (the e2e script currently runs them in containers only).
-- [ ] Add `just` targets: `tf-fmt` (check), `tf-validate`, `tf-test`; fold them
+- [x] Add `just` targets: `tf-fmt` (check), `tf-validate`, `tf-test`; fold them
       into `just lint` and `just ci` so local and CI stay identical.
 - [ ] Write plan-level tests per Open Question 5: decode the rendered policy and
       assert statement by statement, never by string match.

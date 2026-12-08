@@ -123,9 +123,9 @@ test-report:
 
 # ─── Lint ───────────────────────────────────────────────────────────
 
-# Run every linter: Go, YAML, Markdown, GitHub Actions
+# Run every linter: Go, YAML, Markdown, GitHub Actions, shell, Terraform
 [group('lint')]
-lint: lint-go lint-yaml lint-md lint-actions lint-shell
+lint: lint-go lint-yaml lint-md lint-actions lint-shell tf-fmt tf-validate
     @echo "✓ All linters passed"
 
 # Run golangci-lint
@@ -164,11 +164,49 @@ lint-actions:
 lint-shell:
     @shellcheck scripts/*.sh
 
+# ─── Terraform examples ─────────────────────────────────────────────
+# TF selects the binary: `TF=tofu just tf-test` runs the same suites
+# under OpenTofu.
+
+tf := env("TF", "terraform")
+tf_examples := "examples/terraform/mirror-bucket examples/terraform/publisher-role-github-oidc"
+
+# Check formatting of the Terraform examples
+[group('lint')]
+tf-fmt:
+    @{{ tf }} fmt -check -recursive examples/terraform
+
+# Format the Terraform examples
+[group('lint')]
+fmt-tf:
+    @{{ tf }} fmt -recursive examples/terraform
+
+# Validate each Terraform example (no credentials, no backend)
+[group('lint')]
+tf-validate:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    for dir in {{ tf_examples }}; do
+      {{ tf }} -chdir="${dir}" init -backend=false -input=false -no-color >/dev/null
+      {{ tf }} -chdir="${dir}" validate -no-color
+    done
+
+# Run each Terraform example's tests against a mocked AWS provider
+[group('test')]
+tf-test:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    for dir in {{ tf_examples }}; do
+      [[ -d "${dir}/tests" ]] || continue
+      {{ tf }} -chdir="${dir}" init -backend=false -input=false -no-color >/dev/null
+      {{ tf }} -chdir="${dir}" test -no-color
+    done
+
 # ─── Format ─────────────────────────────────────────────────────────
 
-# Format everything: Go, YAML, Markdown
+# Format everything: Go, YAML, Markdown, Terraform
 [group('lint')]
-fmt: fmt-go fmt-yaml fmt-md
+fmt: fmt-go fmt-yaml fmt-md fmt-tf
     @echo "✓ Formatted"
 
 # Format Go code with the formatters configured in .golangci.yml
@@ -256,10 +294,10 @@ release tag:
 
 # Pre-commit gate: lint + test
 [group('gate')]
-check: lint test
+check: lint test tf-test
     @echo "✓ Pre-commit checks passed"
 
 # Full CI gate: everything CI runs, locally
 [group('gate')]
-ci: lint test-coverage coverage-gate build govulncheck license-check changelog-check
+ci: lint test-coverage coverage-gate tf-test build govulncheck license-check changelog-check
     @echo "✓ CI pipeline complete"
