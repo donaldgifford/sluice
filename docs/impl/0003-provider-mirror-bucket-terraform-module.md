@@ -251,7 +251,7 @@ DESIGN-0002 posture.
       condition `aws:sourceVpce` in `var.vpc_endpoint_ids`.
 - [x] Scope the anonymous read so reserved prefixes (`_quarantine/`, `_sluice/`,
       `_meta/`) are never served.
-- [ ] Statement `DenyInsecureTransport`: deny all actions when
+- [x] Statement `DenyInsecureTransport`: deny all actions when
       `aws:SecureTransport` is false.
 - [ ] Delete protection per Open Question 1: deny `s3:DeleteObjectVersion` to
       everyone outside the break-glass list, and deny `s3:DeleteObject` to

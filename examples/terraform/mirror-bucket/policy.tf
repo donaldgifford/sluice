@@ -11,7 +11,19 @@ locals {
   policy_statements = [for s in [
     local.allow_mirror_read_from_vpce,
     local.deny_anonymous_reserved_read,
+    local.deny_insecure_transport,
   ] : s if s != null]
+
+  deny_insecure_transport = {
+    Sid       = "DenyInsecureTransport"
+    Effect    = "Deny"
+    Principal = "*"
+    Action    = "s3:*"
+    Resource  = [local.bucket_arn, local.objects_arn]
+    Condition = {
+      Bool = { "aws:SecureTransport" = "false" }
+    }
+  }
 
   # sluice reserves every key starting with "_" (_quarantine/, _sluice/,
   # _meta/); no registry hostname can start with one. Anonymous requests carry
