@@ -135,7 +135,7 @@ places where DESIGN-0002 and the spec disagree with the code.
       and reader (anonymous Terraform installs). Include the bucket features
       each mode needs: versioning for full mode, honored write preconditions,
       SSE-S3 (anonymous reads cannot decrypt SSE-KMS), HTTPS only.
-- [ ] Document the serving contract: REST endpoint with a trailing slash, the
+- [x] Document the serving contract: REST endpoint with a trailing slash, the
       `provider_installation { network_mirror { url = ... } }` block, and the
       matching `mirror` block in the manifest.
 - [ ] Record the delete conflict and its resolution (quarantine, Open Question

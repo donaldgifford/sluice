@@ -119,3 +119,48 @@ The reader needs no `s3:ListBucket`: the protocol fetches known paths only.
 A backend without versioning or with ignored preconditions runs in degraded
 mode: `apply` refuses it unless `--allow-unversioned-backend` is passed (see
 DESIGN-0005).
+
+## Serving contract
+
+The mirror is served by the bucket's regional S3 REST endpoint. No website
+endpoint, CloudFront distribution, or proxy is involved on AWS.
+
+The mirror URL is:
+
+```text
+https://<bucket>.s3.<region>.amazonaws.com/
+```
+
+The trailing slash is required: Terraform resolves protocol paths relative to
+it. The example module outputs this exact value as `mirror_url`.
+
+Consumers point Terraform or OpenTofu at it in their CLI configuration
+(`.terraformrc`, `terraform.rc`, or the file named by `TF_CLI_CONFIG_FILE`):
+
+```hcl
+provider_installation {
+  network_mirror {
+    url = "https://org-tf-mirror.s3.us-east-1.amazonaws.com/"
+  }
+}
+```
+
+With no `direct {}` block, the mirror is the only provider source, which is the
+point: an install of anything not approved fails.
+
+The manifest names the same bucket and region in its `mirror` block, so `sluice`
+publishes where Terraform reads:
+
+```hcl
+mirror {
+  bucket    = "org-tf-mirror"
+  region    = "us-east-1"
+  platforms = ["linux_amd64", "darwin_arm64"]
+}
+```
+
+On S3-compatible backends the manifest also sets `endpoint` and
+`path_style = true`, and serving goes through an operator-run proxy instead of
+the REST endpoint. See
+[`runbooks/garage-mirror-e2e.md`](runbooks/garage-mirror-e2e.md) for the worked
+Garage setup.
