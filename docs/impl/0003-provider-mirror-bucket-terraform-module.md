@@ -313,7 +313,7 @@ Prove the posture on every PR without an AWS account.
       into `just lint` and `just ci` so local and CI stay identical.
 - [x] Write plan-level tests per Open Question 5: decode the rendered policy and
       assert statement by statement, never by string match.
-- [ ] Cover the conditional renders: break-glass list empty vs populated,
+- [x] Cover the conditional renders: break-glass list empty vs populated,
       `DenyPolicyMutation` on vs off, and variable-validation failures.
 - [ ] Assert `mirror_url` format (HTTPS, regional REST endpoint, trailing slash)
       and the non-policy posture: versioning enabled, SSE-S3, public access
