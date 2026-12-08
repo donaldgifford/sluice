@@ -275,7 +275,9 @@ DESIGN-0002 posture.
       an IAM role with a GitHub OIDC trust policy locked to one repo and ref,
       with `publisher_policy_json` attached. Optional, separate from the bucket
       example, for users who want the role created for them.
-- [ ] SPDX headers on the `.tf` files if the license check covers them.
+- [x] SPDX headers on the `.tf` files if the license check covers them. It does
+      not: `license-check` runs go-licenses over Go dependencies and goheader
+      covers `.go` files only, so no headers were added.
 
 <!--docz:tasks:end-->
 
