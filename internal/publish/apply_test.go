@@ -497,7 +497,7 @@ func TestApplyDegradedWarnsInAuditTrail(t *testing.T) {
 	}
 }
 
-func TestApplyDegradedRetiresYankedArtifacts(t *testing.T) {
+func TestApplyDegradedQuarantinesYankedArtifacts(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.Background()
@@ -510,21 +510,21 @@ func TestApplyDegradedRetiresYankedArtifacts(t *testing.T) {
 		t.Fatalf("Apply() unexpected error: %v", err)
 	}
 
-	// Doc, zip, and signature copied under _retired/ with equal bytes.
-	if got, _, err := b.Get(ctx, retiredPrefix+versionKey(nullSrc, "3.2.3")); err != nil {
-		t.Fatalf("retired doc: %v", err)
+	// Doc, zip, and signature copied under _quarantine/ with equal bytes.
+	if got, _, err := b.Get(ctx, quarantinePrefix+versionKey(nullSrc, "3.2.3")); err != nil {
+		t.Fatalf("quarantined doc: %v", err)
 	} else if string(got) != `{"archives":{"linux_amd64":{"url":"old.zip","hashes":["h1:old"]}}}` {
-		t.Errorf("retired doc = %s", got)
+		t.Errorf("quarantined doc = %s", got)
 	}
-	if got, _, err := b.Get(ctx, retiredPrefix+zipKey(nullSrc, "old.zip")); err != nil {
-		t.Fatalf("retired zip: %v", err)
+	if got, _, err := b.Get(ctx, quarantinePrefix+zipKey(nullSrc, "old.zip")); err != nil {
+		t.Fatalf("quarantined zip: %v", err)
 	} else if string(got) != "old zip bytes" {
-		t.Errorf("retired zip = %s", got)
+		t.Errorf("quarantined zip = %s", got)
 	}
-	if got, _, err := b.Get(ctx, retiredPrefix+zipKey(nullSrc, "old.zip")+".sig"); err != nil {
-		t.Fatalf("retired sig: %v", err)
+	if got, _, err := b.Get(ctx, quarantinePrefix+zipKey(nullSrc, "old.zip")+".sig"); err != nil {
+		t.Fatalf("quarantined sig: %v", err)
 	} else if string(got) != "old sig bytes" {
-		t.Errorf("retired sig = %s", got)
+		t.Errorf("quarantined sig = %s", got)
 	}
 
 	// Originals: doc deleted, zip stays (never deleted on retract).
@@ -553,8 +553,34 @@ func TestApplyFullModeDoesNotRetire(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	for _, k := range keys {
-		if strings.HasPrefix(k, retiredPrefix) {
-			t.Errorf("full-mode apply left retired key %q", k)
+		if strings.HasPrefix(k, quarantinePrefix) {
+			t.Errorf("full-mode apply left quarantined key %q", k)
 		}
+	}
+}
+
+func TestApplyMigratesLegacyRetired(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	b := newFakeBucket()
+	seedRemovableVersion(b)
+	legacy := legacyRetiredPrefix + zipKey(nullSrc, "older.zip")
+	b.seed(legacy, []byte("older zip bytes"))
+	a, _ := degradedTestApplier(t, b)
+	plan, actual := removeOnlyPlan(t, b)
+
+	if err := a.Apply(ctx, plan, actual); err != nil {
+		t.Fatalf("Apply() unexpected error: %v", err)
+	}
+	if _, _, err := b.Get(ctx, legacy); !errors.Is(err, ErrNotFound) {
+		t.Errorf("legacy key %q still present", legacy)
+	}
+	got, _, err := b.Get(ctx, quarantinePrefix+zipKey(nullSrc, "older.zip"))
+	if err != nil {
+		t.Fatalf("migrated key: %v", err)
+	}
+	if string(got) != "older zip bytes" {
+		t.Errorf("migrated body = %q", got)
 	}
 }

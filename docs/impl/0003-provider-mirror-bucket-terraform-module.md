@@ -184,7 +184,7 @@ every backend.
 - [x] Amend the yank semantics in DESIGN-0001, the `apply` section and yank
       runbook in `docs/sluice-spec.md`, and DESIGN-0005's `_retired/` decision,
       so one quarantine behavior covers every backend.
-- [ ] Replace `_retired/` with `_quarantine/` as the single prefix, and migrate
+- [x] Replace `_retired/` with `_quarantine/` as the single prefix, and migrate
       any objects an existing degraded mirror already holds under `_retired/`.
 - [ ] Extend `retract` (`internal/publish/apply.go`) to quarantine in every
       mode: copy the version document, each platform zip, and its signing

@@ -33,7 +33,7 @@ var uploadSuffixes = []string{".sig", ".pem", ".intoto.jsonl"}
 // Applier executes a plan against the bucket. Construct with
 // [NewApplier]. Mode selects the backend tier from [Probe]: Full
 // keeps conditional writes and versioned audit refs; Degraded warns
-// once per apply and retires yanked artifacts under _retired/,
+// once per apply and copies yanked artifacts under _quarantine/,
 // since nothing versions them.
 type Applier struct {
 	bucket Bucket
@@ -70,6 +70,9 @@ func (a *Applier) Apply(ctx context.Context, plan *mirror.Plan, actual *Actual) 
 	}
 	// Fail closed before any fetch or write: no cosign, no apply.
 	if err := a.signer.Preflight(ctx); err != nil {
+		return err
+	}
+	if err := a.migrateLegacyRetired(ctx); err != nil {
 		return err
 	}
 
@@ -254,7 +257,7 @@ func (a *Applier) writeVersionDocs(ctx context.Context, w *providerWork, actual 
 // retract deletes removed version documents after the index rewrite:
 // consumers never see a listed-but-missing version document, and our
 // own fail-closed reader never trips on sluice-authored state. On
-// degraded backends yanked artifacts are retired under _retired/
+// degraded backends yanked artifacts are copied under _quarantine/
 // first — nothing versions them, so deletion without a copy would
 // destroy the forensics record.
 func (a *Applier) retract(ctx context.Context, w *providerWork, actual *Actual) error {
@@ -282,13 +285,8 @@ func (a *Applier) retract(ctx context.Context, w *providerWork, actual *Actual) 
 	return nil
 }
 
-// retiredPrefix namespaces recycle-bin copies of yanked artifacts on
-// degraded backends. Depth keeps them clear of source discovery (see
-// keys.go), like the probe prefix.
-const retiredPrefix = "_retired/"
-
 // retire copies a yanked version's document, zips, and any present
-// signing outputs under _retired/ before deletion — the degraded-mode
+// signing outputs under _quarantine/ before deletion — the degraded-mode
 // forensics substitute where no versions exist. Absent objects are
 // skipped (keyless signing emits no certificate); a copy failure
 // aborts before any delete, so a failed retire never loses bytes.
@@ -313,7 +311,7 @@ func (a *Applier) retire(ctx context.Context, source, version string, actual *Ac
 		if err != nil {
 			return fmt.Errorf("retiring %s: %w", o.key, err)
 		}
-		if _, err := a.bucket.Put(ctx, retiredPrefix+o.key, o.contentType, body, Cond{}); err != nil {
+		if _, err := a.bucket.Put(ctx, quarantinePrefix+o.key, o.contentType, body, Cond{}); err != nil {
 			return fmt.Errorf("retiring %s: %w", o.key, err)
 		}
 	}
