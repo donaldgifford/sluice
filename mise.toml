@@ -45,6 +45,12 @@ jq = "latest"
 # renovate: datasource=github-releases depName=golangci/golangci-lint
 golangci-lint = "2.11.4"
 
+# Terraform examples (examples/terraform); match the e2e images in scripts/e2e.sh
+# renovate: datasource=github-releases depName=hashicorp/terraform
+terraform = "1.14.7"
+# renovate: datasource=github-releases depName=opentofu/opentofu
+opentofu = "1.11.5"
+
 # Security
 # renovate: datasource=github-releases depName=sigstore/cosign
 cosign = "2.6.1"

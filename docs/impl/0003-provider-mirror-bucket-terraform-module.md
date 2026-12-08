@@ -307,7 +307,7 @@ Prove the posture on every PR without an AWS account.
 
 #### Tasks
 
-- [ ] Pin `terraform` and `opentofu` in `mise.toml` with Renovate annotations
+- [x] Pin `terraform` and `opentofu` in `mise.toml` with Renovate annotations
       (the e2e script currently runs them in containers only).
 - [ ] Add `just` targets: `tf-fmt` (check), `tf-validate`, `tf-test`; fold them
       into `just lint` and `just ci` so local and CI stay identical.
