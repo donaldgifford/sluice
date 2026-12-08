@@ -164,3 +164,24 @@ On S3-compatible backends the manifest also sets `endpoint` and
 the REST endpoint. See
 [`runbooks/garage-mirror-e2e.md`](runbooks/garage-mirror-e2e.md) for the worked
 Garage setup.
+
+## Delete protection
+
+DESIGN-0002 originally denied `s3:DeleteObject` to every principal. That cannot
+work with `sluice` as built: a yank (`retract` in `internal/publish/apply.go`)
+deletes the yanked `<version>.json`, and the capability probe deletes its
+scratch key on every `apply`. Under an absolute delete deny, every yank and
+every apply would fail.
+
+Resolution (IMPL-0003 Open Question 1, 2026-12-08): yanks quarantine instead of
+destroying anything, and delete protection is split by what each action can do.
+
+- `s3:DeleteObject` is allowed to the publisher only. It removes yanked content
+  from serving keys after copying it to `_quarantine/`, and removes probe
+  scratch keys. On a versioned bucket it writes a delete marker; the previous
+  version stays recoverable.
+- `s3:DeleteObjectVersion` is denied to everyone outside an explicit break-glass
+  list, which defaults to empty (an absolute deny). This is the only action that
+  destroys bytes, so nothing the publisher does is irreversible.
+- `s3:PutBucketPolicy` and `s3:DeleteBucketPolicy` are denied outside a policy
+  admin list, so the delete protection cannot be quietly removed.

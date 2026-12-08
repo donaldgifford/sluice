@@ -138,7 +138,7 @@ places where DESIGN-0002 and the spec disagree with the code.
 - [x] Document the serving contract: REST endpoint with a trailing slash, the
       `provider_installation { network_mirror { url = ... } }` block, and the
       matching `mirror` block in the manifest.
-- [ ] Record the delete conflict and its resolution (quarantine, Open Question
+- [x] Record the delete conflict and its resolution (quarantine, Open Question
       1): `retract` (`internal/publish/apply.go`) deletes `<version>.json` on
       yank and the probe deletes its scratch key, while DESIGN-0002's
       `DenyObjectDeletion` denies `s3:DeleteObject` to every principal.
