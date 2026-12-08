@@ -321,7 +321,7 @@ Prove the posture on every PR without an AWS account.
 - [x] Run the suite under both Terraform and OpenTofu (Open Question 6).
 - [x] Add the CI job to `ci.yml`; confirm the license and secret scanners accept
       the new tree.
-- [ ] Optional LocalStack leg: create the e2e bucket from the example instead of
+- [x] Optional LocalStack leg: create the e2e bucket from the example instead of
       the script's ad-hoc create, to prove `sluice apply` plus a real `init`
       against a bucket the example produced. LocalStack does not enforce bucket
       policy, so this proves shape, not access control.

@@ -63,10 +63,43 @@ export AWS_ACCESS_KEY_ID=test
 export AWS_SECRET_ACCESS_KEY=test
 export AWS_DEFAULT_REGION=us-east-1
 
-log "creating versioned bucket ${BUCKET}"
-aws --endpoint-url "${ENDPOINT}" s3api create-bucket --bucket "${BUCKET}" >/dev/null
-aws --endpoint-url "${ENDPOINT}" s3api put-bucket-versioning \
-  --bucket "${BUCKET}" --versioning-configuration Status=Enabled
+# The bucket comes from the mirror-bucket example, applied by the same
+# tool under test, so the oracle proves sluice against a bucket the
+# example produced. LocalStack does not enforce bucket policy: this
+# proves shape, not access control.
+log "creating bucket ${BUCKET} from examples/terraform/mirror-bucket"
+cp -R "${REPO_ROOT}/examples/terraform/mirror-bucket" "${WORKDIR}/bucket"
+rm -rf "${WORKDIR}/bucket/.terraform" "${WORKDIR}/bucket/.terraform.lock.hcl" \
+  "${WORKDIR}/bucket/tests"
+cat >"${WORKDIR}/bucket/localstack_override.tf" <<EOF
+provider "aws" {
+  region                      = "${AWS_DEFAULT_REGION}"
+  access_key                  = "test"
+  secret_key                  = "test"
+  s3_use_path_style           = true
+  skip_credentials_validation = true
+  skip_metadata_api_check     = true
+  skip_requesting_account_id  = true
+
+  endpoints {
+    s3 = "http://localhost.localstack.cloud:${HOST_PORT##*:}"
+  }
+}
+EOF
+bucket_tool() {
+  docker run --rm \
+    --add-host localhost.localstack.cloud:host-gateway \
+    -v "${WORKDIR}/bucket:/work" -w /work \
+    -e TF_VAR_bucket_name="${BUCKET}" \
+    -e TF_VAR_vpc_endpoint_ids='["vpce-0000000000000e2e0"]' \
+    "${IMAGE}" "$@" -input=false -no-color >/dev/null \
+    || die "${TOOL} $1 of the mirror-bucket example failed"
+}
+bucket_tool init
+bucket_tool apply -auto-approve
+[[ "$(aws --endpoint-url "${ENDPOINT}" s3api get-bucket-versioning \
+  --bucket "${BUCKET}" --query Status --output text)" == "Enabled" ]] \
+  || die "example bucket is not versioned"
 
 # --- Signing key -----------------------------------------------------
 log "generating cosign keypair"
