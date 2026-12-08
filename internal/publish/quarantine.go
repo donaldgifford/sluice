@@ -5,10 +5,16 @@ package publish
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
 	"strings"
+	"time"
+
+	"github.com/donaldgifford/sluice/internal/mirror"
 )
 
 // quarantinePrefix holds every yanked version's document, zips, and
@@ -21,6 +27,124 @@ const quarantinePrefix = "_quarantine/"
 // copied yanked artifacts. Apply moves anything left there into
 // quarantinePrefix.
 const legacyRetiredPrefix = "_retired/"
+
+// quarantineRecordSuffix names a version's quarantine record, written
+// beside its quarantined version document.
+const quarantineRecordSuffix = ".quarantine.json"
+
+// QuarantineRecord is how sluice tracks a quarantined version: what
+// was yanked, the hashes of what was moved, and who authorized it. It
+// is stored at _quarantine/<source>/<version>.quarantine.json.
+type QuarantineRecord struct {
+	Provider          string                        `json:"provider"`
+	Version           string                        `json:"version"`
+	Platforms         map[string]QuarantinedArchive `json:"platforms"`
+	AuthorizingCommit string                        `json:"authorizing_commit"`
+	QuarantinedAt     time.Time                     `json:"quarantined_at"`
+}
+
+// QuarantinedArchive is one platform's archive in a [QuarantineRecord].
+// SHA256 is empty when the zip was already missing at yank time.
+type QuarantinedArchive struct {
+	Archive string `json:"archive"`
+	H1      string `json:"h1"`
+	SHA256  string `json:"sha256"`
+}
+
+func quarantineRecordKey(source, version string) string {
+	return quarantinePrefix + source + "/" + version + quarantineRecordSuffix
+}
+
+// yankedObject is one serving object of a yanked version. platform is
+// set on zips only, so their bytes feed the record's SHA-256.
+type yankedObject struct {
+	key         string
+	contentType string
+	platform    string
+}
+
+// yankedObjects lists a version's serving objects: the version
+// document, then each platform's zip and its possible signing outputs.
+func yankedObjects(source, version string, doc mirror.VersionDoc) []yankedObject {
+	objs := make([]yankedObject, 0, 1+(1+len(uploadSuffixes))*len(doc.Archives))
+	objs = append(objs, yankedObject{key: versionKey(source, version), contentType: "application/json"})
+	for plat, arc := range doc.Archives {
+		zip := zipKey(source, arc.URL)
+		objs = append(objs, yankedObject{key: zip, contentType: "application/zip", platform: plat})
+		for _, suffix := range uploadSuffixes {
+			objs = append(objs, yankedObject{key: zip + suffix, contentType: "application/octet-stream"})
+		}
+	}
+	return objs
+}
+
+// quarantine copies a yanked version's document, zips, and any
+// present signing outputs under _quarantine/ at the same relative key,
+// then writes its [QuarantineRecord]. A copy failure aborts before any
+// delete, so a failed quarantine never loses bytes.
+func (a *Applier) quarantine(ctx context.Context, source, version string, actual *Actual) error {
+	doc := actual.Docs[source][version]
+	rec := QuarantineRecord{
+		Provider:          source,
+		Version:           version,
+		Platforms:         make(map[string]QuarantinedArchive, len(doc.Archives)),
+		AuthorizingCommit: a.signer.commit,
+		QuarantinedAt:     a.now().UTC(),
+	}
+	for _, o := range yankedObjects(source, version, doc) {
+		body, err := a.copyToQuarantine(ctx, o)
+		if err != nil {
+			return err
+		}
+		if o.platform == "" {
+			continue
+		}
+		arc := QuarantinedArchive{Archive: doc.Archives[o.platform].URL}
+		if hashes := doc.Archives[o.platform].Hashes; len(hashes) > 0 {
+			arc.H1 = hashes[0]
+		}
+		if body != nil {
+			sum := sha256.Sum256(body)
+			arc.SHA256 = hex.EncodeToString(sum[:])
+		}
+		rec.Platforms[o.platform] = arc
+	}
+
+	body, err := json.Marshal(rec)
+	if err != nil {
+		return fmt.Errorf("encoding quarantine record for %s %s: %w", source, version, err)
+	}
+	if _, err := a.bucket.Put(ctx, quarantineRecordKey(source, version), "application/json", body, Cond{}); err != nil {
+		return fmt.Errorf("writing quarantine record for %s %s: %w", source, version, err)
+	}
+	return nil
+}
+
+// copyToQuarantine copies o to its quarantine key and returns its
+// bytes. An original already gone (a rerun after an interrupted yank)
+// falls back to the existing copy; nil means neither exists, which is
+// normal for signing outputs a signing mode does not produce.
+func (a *Applier) copyToQuarantine(ctx context.Context, o yankedObject) ([]byte, error) {
+	dest := quarantinePrefix + o.key
+	body, _, err := a.bucket.Get(ctx, o.key)
+	switch {
+	case errors.Is(err, ErrNotFound):
+		body, _, err = a.bucket.Get(ctx, dest)
+		if errors.Is(err, ErrNotFound) {
+			return nil, nil
+		}
+		if err != nil {
+			return nil, fmt.Errorf("quarantining %s: %w", o.key, err)
+		}
+		return body, nil
+	case err != nil:
+		return nil, fmt.Errorf("quarantining %s: %w", o.key, err)
+	}
+	if _, err := a.bucket.Put(ctx, dest, o.contentType, body, Cond{}); err != nil {
+		return nil, fmt.Errorf("quarantining %s: %w", o.key, err)
+	}
+	return body, nil
+}
 
 // migrateLegacyRetired moves objects under the legacy _retired/
 // prefix to the same relative key under _quarantine/. Each object is

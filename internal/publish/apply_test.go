@@ -6,6 +6,8 @@ package publish
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -13,9 +15,11 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/donaldgifford/sluice/internal/config"
 	"github.com/donaldgifford/sluice/internal/mirror"
@@ -582,5 +586,42 @@ func TestApplyMigratesLegacyRetired(t *testing.T) {
 	}
 	if string(got) != "older zip bytes" {
 		t.Errorf("migrated body = %q", got)
+	}
+}
+
+func TestApplyWritesQuarantineRecord(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	b := newFakeBucket()
+	seedRemovableVersion(b)
+	a, _, _ := newTestApplier(t, b)
+	at := time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)
+	a.now = func() time.Time { return at }
+	plan, actual := removeOnlyPlan(t, b)
+
+	if err := a.Apply(ctx, plan, actual); err != nil {
+		t.Fatalf("Apply() unexpected error: %v", err)
+	}
+	body, _, err := b.Get(ctx, quarantineRecordKey(nullSrc, "3.2.3"))
+	if err != nil {
+		t.Fatalf("quarantine record: %v", err)
+	}
+	var got QuarantineRecord
+	if err := json.Unmarshal(body, &got); err != nil {
+		t.Fatalf("parsing record: %v", err)
+	}
+	sum := sha256.Sum256([]byte("old zip bytes"))
+	want := QuarantineRecord{
+		Provider: nullSrc,
+		Version:  "3.2.3",
+		Platforms: map[string]QuarantinedArchive{
+			"linux_amd64": {Archive: "old.zip", H1: "h1:old", SHA256: hex.EncodeToString(sum[:])},
+		},
+		AuthorizingCommit: a.signer.commit,
+		QuarantinedAt:     at,
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("record = %+v, want %+v", got, want)
 	}
 }

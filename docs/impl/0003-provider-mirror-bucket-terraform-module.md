@@ -189,7 +189,7 @@ every backend.
 - [x] Extend `retract` (`internal/publish/apply.go`) to quarantine in every
       mode: copy the version document, each platform zip, and its signing
       outputs under the quarantine prefix at the same relative key.
-- [ ] Write a quarantine record next to them: provider, version, platforms,
+- [x] Write a quarantine record next to them: provider, version, platforms,
       `h1:` and SHA-256 per platform, authorizing commit, and timestamp. This
       record is how `sluice` tracks what is quarantined.
 - [ ] Remove the originals from the serving path after the copies are confirmed:

@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"time"
 
 	"github.com/donaldgifford/sluice/internal/config"
 	"github.com/donaldgifford/sluice/internal/mirror"
@@ -40,12 +41,13 @@ type Applier struct {
 	signer *Signer
 	log    *slog.Logger
 	mode   Mode
+	now    func() time.Time // quarantine record timestamps
 }
 
 // NewApplier wires the applier's dependencies. log receives the
 // audit lines; pass slog.Default() in production.
 func NewApplier(b Bucket, f Fetcher, s *Signer, log *slog.Logger, mode Mode) *Applier {
-	return &Applier{bucket: b, fetch: f, signer: s, log: log, mode: mode}
+	return &Applier{bucket: b, fetch: f, signer: s, log: log, mode: mode, now: time.Now}
 }
 
 // Apply executes the plan. Per provider, in the plan's deterministic
@@ -276,39 +278,6 @@ func (a *Applier) retract(ctx context.Context, w *providerWork, actual *Actual) 
 				action: "retract", provider: w.source, version: ver,
 				platform: plat, h1: h1, s3VersionID: vid,
 			})
-		}
-	}
-	return nil
-}
-
-// quarantine copies a yanked version's document, zips, and any
-// present signing outputs under _quarantine/ at the same relative key.
-// Absent objects are skipped (keyless signing emits no certificate,
-// and a rerun finds already-removed originals gone); a copy failure
-// aborts before any delete, so a failed quarantine never loses bytes.
-func (a *Applier) quarantine(ctx context.Context, source, version string, actual *Actual) error {
-	type obj struct {
-		key         string
-		contentType string
-	}
-	objs := make([]obj, 0, 1+(1+len(uploadSuffixes))*len(actual.Docs[source][version].Archives))
-	objs = append(objs, obj{versionKey(source, version), "application/json"})
-	for _, doc := range actual.Docs[source][version].Archives {
-		objs = append(objs, obj{zipKey(source, doc.URL), "application/zip"})
-		for _, suffix := range uploadSuffixes {
-			objs = append(objs, obj{zipKey(source, doc.URL) + suffix, "application/octet-stream"})
-		}
-	}
-	for _, o := range objs {
-		body, _, err := a.bucket.Get(ctx, o.key)
-		if errors.Is(err, ErrNotFound) {
-			continue
-		}
-		if err != nil {
-			return fmt.Errorf("quarantining %s: %w", o.key, err)
-		}
-		if _, err := a.bucket.Put(ctx, quarantinePrefix+o.key, o.contentType, body, Cond{}); err != nil {
-			return fmt.Errorf("quarantining %s: %w", o.key, err)
 		}
 	}
 	return nil
