@@ -13,6 +13,8 @@ created: 2026-09-15
 **Status:** In Progress **Author:** Donald Gifford **Date:** 2026-09-15
 
 <!--toc:start-->
+<!-- markdownlint-capture -->
+<!-- markdownlint-disable MD013 -->
 
 - [Objective](#objective)
 - [Scope](#scope)
@@ -33,7 +35,8 @@ created: 2026-09-15
 - [Dependencies](#dependencies)
 - [Open Questions](#open-questions)
 - [References](#references)
-<!--toc:end-->
+  <!-- markdownlint-restore -->
+  <!--toc:end-->
 
 ## Objective
 

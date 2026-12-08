@@ -11,6 +11,8 @@ created: 2026-09-15
 # DESIGN-0005: S3-Compatible Storage Backends
 
 <!--toc:start-->
+<!-- markdownlint-capture -->
+<!-- markdownlint-disable MD013 -->
 
 - [Overview](#overview)
 - [Goals and Non-Goals](#goals-and-non-goals)
@@ -29,7 +31,8 @@ created: 2026-09-15
 - [Migration / Rollout Plan](#migration--rollout-plan)
 - [Open Questions](#open-questions)
 - [References](#references)
-<!--toc:end-->
+  <!-- markdownlint-restore -->
+  <!--toc:end-->
 
 ## Overview
 

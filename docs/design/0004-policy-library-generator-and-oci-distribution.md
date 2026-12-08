@@ -11,6 +11,8 @@ created: 2026-07-27
 # DESIGN 0004: Policy Library, Generator, and OCI Distribution
 
 <!--toc:start-->
+<!-- markdownlint-capture -->
+<!-- markdownlint-disable MD013 -->
 
 - [Overview](#overview)
 - [Goals and Non-Goals](#goals-and-non-goals)
@@ -31,7 +33,8 @@ created: 2026-07-27
 - [Migration / Rollout Plan](#migration--rollout-plan)
 - [Open Questions](#open-questions)
 - [References](#references)
-<!--toc:end-->
+  <!-- markdownlint-restore -->
+  <!--toc:end-->
 
 **Status:** Draft **Author:** Donald **Date:** 2026-07-26
 

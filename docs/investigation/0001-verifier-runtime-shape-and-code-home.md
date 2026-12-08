@@ -13,6 +13,8 @@ created: 2026-08-02
 **Status:** Open **Author:** Donald Gifford **Date:** 2026-08-02
 
 <!--toc:start-->
+<!-- markdownlint-capture -->
+<!-- markdownlint-disable MD013 -->
 
 - [Question](#question)
 - [Hypothesis](#hypothesis)
@@ -22,7 +24,8 @@ created: 2026-08-02
 - [Conclusion](#conclusion)
 - [Recommendation](#recommendation)
 - [References](#references)
-<!--toc:end-->
+  <!-- markdownlint-restore -->
+  <!--toc:end-->
 
 ## Question
 

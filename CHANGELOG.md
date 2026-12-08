@@ -3,6 +3,14 @@
 All notable changes to this project are documented here. The format is
 based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 this project adheres to [Semantic Versioning](https://semver.org/).
+## [unreleased]
+
+### Documentation
+
+- *(impl)* Draft plans for workstreams 2-4
+- *(impl)* Record open-question answers for workstreams 2-4
+- *(impl)* Resolve quarantine mechanism as move to _quarantine/
+
 ## [0.1.0] - 2026-12-08
 
 ### Features

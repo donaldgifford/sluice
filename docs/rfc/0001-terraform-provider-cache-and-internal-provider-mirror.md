@@ -13,6 +13,8 @@ created: 2026-07-27
 **Status:** Draft **Author:** Donald Gifford **Date:** 2026-07-27
 
 <!--toc:start-->
+<!-- markdownlint-capture -->
+<!-- markdownlint-disable MD013 -->
 
 - [Summary](#summary)
 - [Problem Statement](#problem-statement)
@@ -34,7 +36,8 @@ created: 2026-07-27
 - [Risks and Mitigations](#risks-and-mitigations)
 - [Success Criteria](#success-criteria)
 - [References](#references)
-<!--toc:end-->
+  <!-- markdownlint-restore -->
+  <!--toc:end-->
 
 ## Summary
 

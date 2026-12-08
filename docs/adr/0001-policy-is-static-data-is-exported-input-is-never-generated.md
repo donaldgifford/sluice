@@ -11,6 +11,8 @@ created: 2026-07-27
 # 0001. Policy Is Static, Data Is Exported, Input Is Never Generated
 
 <!--toc:start-->
+<!-- markdownlint-capture -->
+<!-- markdownlint-disable MD013 -->
 
 - [Status](#status)
 - [Context](#context)
@@ -21,7 +23,8 @@ created: 2026-07-27
   - [Neutral](#neutral)
 - [Alternatives Considered](#alternatives-considered)
 - [References](#references)
-<!--toc:end-->
+  <!-- markdownlint-restore -->
+  <!--toc:end-->
 
 ## Status
 

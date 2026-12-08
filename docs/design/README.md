@@ -31,6 +31,9 @@ docz create design "Your Design Title"
 
 ## All Design
 
+<!-- markdownlint-capture -->
+<!-- markdownlint-disable MD013 -->
+
 | ID          | Title                                           | Status      | Date       | Author         | Link                                                                                                           |
 | ----------- | ----------------------------------------------- | ----------- | ---------- | -------------- | -------------------------------------------------------------------------------------------------------------- |
 | DESIGN-0001 | sluice — Provider Mirror CLI                    | Implemented | 2026-07-27 | Donald Gifford | [0001-sluice-provider-mirror-cli.md](0001-sluice-provider-mirror-cli.md)                                       |
@@ -39,4 +42,5 @@ docz create design "Your Design Title"
 | DESIGN-0004 | Policy Library, Generator, and OCI Distribution | Draft       | 2026-07-27 | Donald Gifford | [0004-policy-library-generator-and-oci-distribution.md](0004-policy-library-generator-and-oci-distribution.md) |
 | DESIGN-0005 | S3-Compatible Storage Backends                  | Draft       | 2026-09-15 | Donald Gifford | [0005-s3-compatible-storage-backends.md](0005-s3-compatible-storage-backends.md)                               |
 
+<!-- markdownlint-restore -->
 <!-- END DOCZ AUTO-GENERATED -->
