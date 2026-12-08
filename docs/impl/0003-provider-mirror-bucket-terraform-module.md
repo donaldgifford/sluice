@@ -122,7 +122,7 @@ places where DESIGN-0002 and the spec disagree with the code.
 
 #### Tasks
 
-- [ ] Inventory the storage surface from code: the `Bucket` interface
+- [x] Inventory the storage surface from code: the `Bucket` interface
       (`internal/publish/bucket.go`) and its S3 adapter (`cmd/sluice/bucket.go`)
       — `GetObject`, `PutObject` with `If-Match` / `If-None-Match`,
       `DeleteObject`, and list. Record the exact IAM action for each call.
