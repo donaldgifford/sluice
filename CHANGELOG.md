@@ -60,6 +60,7 @@ this project adheres to [Semantic Versioning](https://semver.org/).
 
 - *(just)* Add tf-fmt, tf-validate, and tf-test and fold them into lint and ci
 - Fmt-check, validate, and test the Terraform examples under Terraform and OpenTofu
+- *(docz)* Regenerate .docz.yaml for docz v2 and scaffold docs/runbook
 
 ## [0.1.0] - 2026-12-08
 
