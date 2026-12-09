@@ -153,13 +153,19 @@ modification: the apply aborts and instructs a re-plan.
 
 ### Removal semantics
 
-`remove-version` rewrites `index.json` without the version and deletes the
-`<version>.json`. Zips are left in place — bucket versioning and the deny-delete
-policy retain them for forensics. Removal is only ever driven by an HCL change,
-making yanks reviewable one-line PRs. A yank controls new installs only;
-immediate usage enforcement is the policy layer (lock-file allowlist generated
-from this same manifest), and cache convergence belongs to the Atlantis
-deployment — invalidate and rewarm from the mirror — not to sluice.
+`remove-version` quarantines the version (amended 2026-12-08, IMPL-0003): it
+rewrites `index.json` without the version, copies the version document, every
+platform zip, and their signing outputs to `_quarantine/` at the same relative
+key with a quarantine record, then removes the originals from their serving
+keys. Nothing yanked stays installable or downloadable, and nothing is
+destroyed: the copies, the record, and (on versioned buckets) the prior object
+versions retain every byte for forensics. Re-approving a quarantined version
+re-fetches and re-verifies it from upstream; it is never restored from
+quarantine. Removal is only ever driven by an HCL change, making yanks
+reviewable one-line PRs. A yank controls new installs only; immediate usage
+enforcement is the policy layer (lock-file allowlist generated from this same
+manifest), and cache convergence belongs to the Atlantis deployment — invalidate
+and rewarm from the mirror — not to sluice.
 
 ### Observability
 

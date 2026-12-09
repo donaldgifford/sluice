@@ -138,6 +138,27 @@ jobs:
           SLUICE_LOCALSTACK_ENDPOINT: http://localhost:4566
           COSIGN_PASSWORD: sluice-e2e
 
+  terraform-examples:
+    name: Terraform examples (${{ matrix.tool }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        tool: [terraform, tofu]
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Set up mise (just, terraform, opentofu)
+        uses: jdx/mise-action@v4
+        with:
+          experimental: true
+
+      # fmt, validate, and the mock-provider test suites: no AWS credentials.
+      - name: Check, validate, and test the examples
+        run: just tf-fmt tf-validate tf-test
+        env:
+          TF: ${{ matrix.tool }}
+
   security:
     name: Security Scan
     runs-on: ubuntu-latest

@@ -5,11 +5,66 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 this project adheres to [Semantic Versioning](https://semver.org/).
 ## [unreleased]
 
+### Features
+
+- *(publish)* Replace _retired/ with _quarantine/ and migrate legacy keys
+- *(publish)* Quarantine yanked artifacts on every backend
+- *(publish)* Write a quarantine record for each yanked version
+- *(publish)* Remove yanked zips and signatures from serving keys
+- *(publish)* Finish interrupted yanks on the next apply
+- *(publish)* Emit a quarantine audit line per moved object
+- *(plan)* Ignore reserved keys and list quarantined versions in verbose
+- *(examples)* Scaffold the mirror-bucket Terraform example
+- *(examples)* Add versioning, SSE-S3, public access block, ownership
+- *(examples)* Build the bucket policy from plan-time ARNs
+- *(examples)* Allow anonymous mirror reads through the VPC endpoint
+- *(examples)* Never serve reserved keys to anonymous readers
+- *(examples)* Deny non-TLS requests to the mirror bucket
+- *(examples)* Split delete protection into version and marker denies
+- *(examples)* Guard the bucket policy against mutation outside admins
+- *(examples)* Validate bucket name, endpoint IDs, and principal ARNs
+- *(examples)* Output mirror_url and publisher and planner policies
+- *(examples)* Add an optional GitHub OIDC publisher role example
+
+### Bug Fixes
+
+- *(e2e)* Run the post-yank init in a fresh directory
+
 ### Documentation
 
 - *(impl)* Draft plans for workstreams 2-4
 - *(impl)* Record open-question answers for workstreams 2-4
 - *(impl)* Resolve quarantine mechanism as move to _quarantine/
+- Inventory the storage surface sluice needs from a bucket
+- Inventory reserved key prefixes in the bucket contract
+- Define publisher, planner, and reader profiles and bucket features
+- Document the mirror serving contract
+- Record the delete conflict and its quarantine resolution
+- *(design)* Amend DESIGN-0002 for the example home and split delete deny
+- *(spec)* Correct the publisher and planner permission sets
+- *(roadmap)* Move workstream 2 into this repo
+- Specify quarantine-on-yank across the spec and designs
+- *(publish)* Document quarantine and reserved prefixes in package docs
+- *(examples)* Add the mirror-bucket README with usage and recipes
+- *(impl)* Record that .tf files need no SPDX headers
+- *(impl)* Record the example suite passing under Terraform and OpenTofu
+- *(impl)* Close out Phase 4 and defer Phase 5 live AWS checks
+- *(impl)* Drop live AWS and Garage checks and complete IMPL-0003
+
+### Testing
+
+- *(publish)* Re-approval re-fetches from upstream, never from quarantine
+- Cover quarantine in the LocalStack suite and the e2e yank leg
+- *(examples)* Assert each mirror-bucket policy statement from the decoded plan
+- *(examples)* Cover mirror-bucket conditional statements and variable validation
+- *(examples)* Assert the mirror URL shape and the bucket's non-policy posture
+- *(e2e)* Create the e2e bucket from the mirror-bucket example
+
+### Miscellaneous Tasks
+
+- *(just)* Add tf-fmt, tf-validate, and tf-test and fold them into lint and ci
+- Fmt-check, validate, and test the Terraform examples under Terraform and OpenTofu
+- *(docz)* Regenerate .docz.yaml for docz v2 and scaffold docs/runbook
 
 ## [0.1.0] - 2026-12-08
 

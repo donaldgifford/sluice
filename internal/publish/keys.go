@@ -30,6 +30,14 @@ func zipKey(source, filename string) string {
 // state.
 var indexKeyRE = regexp.MustCompile(`^[^/]+/[^/]+/[^/]+/index\.json$`)
 
+// isReserved reports whether key lives under a sluice-reserved
+// prefix (_sluice/, _quarantine/, _meta/, ...) rather than the
+// network-mirror protocol layout. No registry hostname starts with
+// "_", so reserved keys are never provider state.
+func isReserved(key string) bool {
+	return strings.HasPrefix(key, "_")
+}
+
 // discoverSources extracts provider source addresses from a full key
 // listing by finding index.json objects at the protocol depth. LIST
 // is the discovery mechanism on purpose: an index absent from the
@@ -38,6 +46,9 @@ var indexKeyRE = regexp.MustCompile(`^[^/]+/[^/]+/[^/]+/index\.json$`)
 func discoverSources(keys []string) []string {
 	var sources []string
 	for _, k := range keys {
+		if isReserved(k) {
+			continue
+		}
 		if indexKeyRE.MatchString(k) {
 			sources = append(sources, strings.TrimSuffix(k, "/index.json"))
 		}

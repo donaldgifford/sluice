@@ -6,6 +6,8 @@ package publish
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -13,9 +15,11 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/donaldgifford/sluice/internal/config"
 	"github.com/donaldgifford/sluice/internal/mirror"
@@ -87,9 +91,9 @@ func planAgainst(t *testing.T, b Bucket, desired mirror.State) (*mirror.Plan, *A
 	if err != nil {
 		t.Fatalf("ReadActual() error: %v", err)
 	}
-	plan, err := mirror.Diff(desired, actual.State)
+	plan, err := Plan(desired, actual)
 	if err != nil {
-		t.Fatalf("Diff() error: %v", err)
+		t.Fatalf("Plan() error: %v", err)
 	}
 	return plan, actual
 }
@@ -243,9 +247,14 @@ func TestApplyRemove(t *testing.T) {
 	if _, _, err := b.Get(context.Background(), versionKey(nullSrc, "3.2.3")); !errors.Is(err, ErrNotFound) {
 		t.Error("removed version doc still present")
 	}
-	// The zip stays for forensics.
-	if _, _, err := b.Get(context.Background(), zipKey(nullSrc, "old.zip")); err != nil {
-		t.Error("zip must never be deleted on retract")
+	// The zip leaves its serving key for quarantine, after its copy.
+	if _, _, err := b.Get(context.Background(), zipKey(nullSrc, "old.zip")); !errors.Is(err, ErrNotFound) {
+		t.Error("yanked zip still at its serving key")
+	}
+	copyOp := slices.Index(b.ops, "put "+quarantinePrefix+zipKey(nullSrc, "old.zip"))
+	zipDel := slices.Index(b.ops, "delete "+zipKey(nullSrc, "old.zip"))
+	if copyOp == -1 || zipDel == -1 || copyOp > zipDel || zipDel > delOp {
+		t.Errorf("ops = %v, want zip copy, then zip delete, then doc delete", b.ops)
 	}
 	// One retract audit line carrying the stored h1.
 	if got := strings.Count(logBuf.String(), `"action":"retract"`); got != 1 {
@@ -497,7 +506,7 @@ func TestApplyDegradedWarnsInAuditTrail(t *testing.T) {
 	}
 }
 
-func TestApplyDegradedRetiresYankedArtifacts(t *testing.T) {
+func TestApplyDegradedQuarantinesYankedArtifacts(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.Background()
@@ -510,33 +519,36 @@ func TestApplyDegradedRetiresYankedArtifacts(t *testing.T) {
 		t.Fatalf("Apply() unexpected error: %v", err)
 	}
 
-	// Doc, zip, and signature copied under _retired/ with equal bytes.
-	if got, _, err := b.Get(ctx, retiredPrefix+versionKey(nullSrc, "3.2.3")); err != nil {
-		t.Fatalf("retired doc: %v", err)
+	// Doc, zip, and signature copied under _quarantine/ with equal bytes.
+	if got, _, err := b.Get(ctx, quarantinePrefix+versionKey(nullSrc, "3.2.3")); err != nil {
+		t.Fatalf("quarantined doc: %v", err)
 	} else if string(got) != `{"archives":{"linux_amd64":{"url":"old.zip","hashes":["h1:old"]}}}` {
-		t.Errorf("retired doc = %s", got)
+		t.Errorf("quarantined doc = %s", got)
 	}
-	if got, _, err := b.Get(ctx, retiredPrefix+zipKey(nullSrc, "old.zip")); err != nil {
-		t.Fatalf("retired zip: %v", err)
+	if got, _, err := b.Get(ctx, quarantinePrefix+zipKey(nullSrc, "old.zip")); err != nil {
+		t.Fatalf("quarantined zip: %v", err)
 	} else if string(got) != "old zip bytes" {
-		t.Errorf("retired zip = %s", got)
+		t.Errorf("quarantined zip = %s", got)
 	}
-	if got, _, err := b.Get(ctx, retiredPrefix+zipKey(nullSrc, "old.zip")+".sig"); err != nil {
-		t.Fatalf("retired sig: %v", err)
+	if got, _, err := b.Get(ctx, quarantinePrefix+zipKey(nullSrc, "old.zip")+".sig"); err != nil {
+		t.Fatalf("quarantined sig: %v", err)
 	} else if string(got) != "old sig bytes" {
-		t.Errorf("retired sig = %s", got)
+		t.Errorf("quarantined sig = %s", got)
 	}
 
-	// Originals: doc deleted, zip stays (never deleted on retract).
-	if _, _, err := b.Get(ctx, versionKey(nullSrc, "3.2.3")); !errors.Is(err, ErrNotFound) {
-		t.Error("removed version doc still present")
-	}
-	if _, _, err := b.Get(ctx, zipKey(nullSrc, "old.zip")); err != nil {
-		t.Error("zip must never be deleted on retract")
+	// Originals all leave their serving keys.
+	for _, key := range []string{
+		versionKey(nullSrc, "3.2.3"),
+		zipKey(nullSrc, "old.zip"),
+		zipKey(nullSrc, "old.zip") + ".sig",
+	} {
+		if _, _, err := b.Get(ctx, key); !errors.Is(err, ErrNotFound) {
+			t.Errorf("%q still at its serving key", key)
+		}
 	}
 }
 
-func TestApplyFullModeDoesNotRetire(t *testing.T) {
+func TestApplyFullModeQuarantines(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.Background()
@@ -548,13 +560,221 @@ func TestApplyFullModeDoesNotRetire(t *testing.T) {
 	if err := a.Apply(ctx, plan, actual); err != nil {
 		t.Fatalf("Apply() unexpected error: %v", err)
 	}
-	keys, err := b.List(ctx, "")
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	for _, k := range keys {
-		if strings.HasPrefix(k, retiredPrefix) {
-			t.Errorf("full-mode apply left retired key %q", k)
+	for _, key := range []string{
+		versionKey(nullSrc, "3.2.3"),
+		zipKey(nullSrc, "old.zip"),
+		zipKey(nullSrc, "old.zip") + ".sig",
+	} {
+		if _, _, err := b.Get(ctx, quarantinePrefix+key); err != nil {
+			t.Errorf("full-mode apply did not quarantine %q: %v", key, err)
 		}
+	}
+}
+
+func TestApplyMigratesLegacyRetired(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	b := newFakeBucket()
+	seedRemovableVersion(b)
+	legacy := legacyRetiredPrefix + zipKey(nullSrc, "older.zip")
+	b.seed(legacy, []byte("older zip bytes"))
+	a, _ := degradedTestApplier(t, b)
+	plan, actual := removeOnlyPlan(t, b)
+
+	if err := a.Apply(ctx, plan, actual); err != nil {
+		t.Fatalf("Apply() unexpected error: %v", err)
+	}
+	if _, _, err := b.Get(ctx, legacy); !errors.Is(err, ErrNotFound) {
+		t.Errorf("legacy key %q still present", legacy)
+	}
+	got, _, err := b.Get(ctx, quarantinePrefix+zipKey(nullSrc, "older.zip"))
+	if err != nil {
+		t.Fatalf("migrated key: %v", err)
+	}
+	if string(got) != "older zip bytes" {
+		t.Errorf("migrated body = %q", got)
+	}
+}
+
+func TestApplyWritesQuarantineRecord(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	b := newFakeBucket()
+	seedRemovableVersion(b)
+	a, _, _ := newTestApplier(t, b)
+	at := time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)
+	a.now = func() time.Time { return at }
+	plan, actual := removeOnlyPlan(t, b)
+
+	if err := a.Apply(ctx, plan, actual); err != nil {
+		t.Fatalf("Apply() unexpected error: %v", err)
+	}
+	body, _, err := b.Get(ctx, quarantineRecordKey(nullSrc, "3.2.3"))
+	if err != nil {
+		t.Fatalf("quarantine record: %v", err)
+	}
+	var got QuarantineRecord
+	if err := json.Unmarshal(body, &got); err != nil {
+		t.Fatalf("parsing record: %v", err)
+	}
+	sum := sha256.Sum256([]byte("old zip bytes"))
+	want := QuarantineRecord{
+		Provider: nullSrc,
+		Version:  "3.2.3",
+		Platforms: map[string]QuarantinedArchive{
+			"linux_amd64": {Archive: "old.zip", H1: "h1:old", SHA256: hex.EncodeToString(sum[:])},
+		},
+		AuthorizingCommit: a.signer.commit,
+		QuarantinedAt:     at,
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("record = %+v, want %+v", got, want)
+	}
+}
+
+// failingDeleteBucket fails the first delete of failKey, simulating a
+// yank interrupted after its index rewrite and copies.
+type failingDeleteBucket struct {
+	*fakeBucket
+	failKey string
+	failed  bool
+}
+
+func (f *failingDeleteBucket) Delete(ctx context.Context, key string) (string, error) {
+	if key == f.failKey && !f.failed {
+		f.failed = true
+		return "", errors.New("induced delete failure")
+	}
+	return f.fakeBucket.Delete(ctx, key)
+}
+
+func TestApplyInterruptedYankConvergesOnRerun(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	fb := newFakeBucket()
+	seedRemovableVersion(fb)
+	b := &failingDeleteBucket{fakeBucket: fb, failKey: versionKey(nullSrc, "3.2.3")}
+	a, _, _ := newTestApplier(t, b)
+	plan, actual := removeOnlyPlan(t, b)
+
+	if err := a.Apply(ctx, plan, actual); err == nil {
+		t.Fatal("Apply() error = nil, want the induced delete failure")
+	}
+	// Interrupted: the index no longer lists the version, the zip is
+	// gone, and the version document is still at its serving key.
+	retry, actual := planAgainst(t, b, nullState(map[string][]string{}))
+	if len(retry.Remove) != 1 || retry.Remove[0].Version != "3.2.3" {
+		t.Fatalf("retry plan = %+v, want the unfinished yank of 3.2.3", retry)
+	}
+	if err := a.Apply(ctx, retry, actual); err != nil {
+		t.Fatalf("rerun Apply() unexpected error: %v", err)
+	}
+
+	for _, key := range []string{versionKey(nullSrc, "3.2.3"), zipKey(nullSrc, "old.zip")} {
+		if _, _, err := b.Get(ctx, key); !errors.Is(err, ErrNotFound) {
+			t.Errorf("%q still at its serving key", key)
+		}
+		if _, _, err := b.Get(ctx, quarantinePrefix+key); err != nil {
+			t.Errorf("%q missing from quarantine: %v", key, err)
+		}
+	}
+	final, _ := planAgainst(t, b, nullState(map[string][]string{}))
+	if !final.Empty() {
+		t.Errorf("plan after rerun = %+v, want empty", final)
+	}
+}
+
+func TestPlanRefetchesReapprovedPendingVersion(t *testing.T) {
+	t.Parallel()
+
+	b := newFakeBucket()
+	b.seed(indexKey(nullSrc), []byte(`{"versions":{}}`))
+	b.seed(versionKey(nullSrc, "3.2.3"),
+		[]byte(`{"archives":{"linux_amd64":{"url":"old.zip","hashes":["h1:old"]}}}`))
+
+	plan, _ := planAgainst(t, b, nullState(map[string][]string{"3.2.3": {"linux_amd64"}}))
+	if len(plan.Add) != 1 || len(plan.Remove) != 0 {
+		t.Errorf("plan = %+v, want one add and no remove", plan)
+	}
+}
+
+func TestApplyAuditsEachQuarantinedObject(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	b := newFakeBucket()
+	seedRemovableVersion(b)
+	a, _, logBuf := newTestApplier(t, b)
+	plan, actual := removeOnlyPlan(t, b)
+
+	if err := a.Apply(ctx, plan, actual); err != nil {
+		t.Fatalf("Apply() unexpected error: %v", err)
+	}
+
+	got := map[string]map[string]any{}
+	dec := json.NewDecoder(logBuf)
+	for dec.More() {
+		var rec map[string]any
+		if err := dec.Decode(&rec); err != nil {
+			t.Fatalf("parsing log line: %v", err)
+		}
+		if rec["action"] == "quarantine" {
+			key, _ := rec["source_key"].(string)
+			got[key] = rec
+		}
+	}
+	for _, key := range []string{
+		versionKey(nullSrc, "3.2.3"),
+		zipKey(nullSrc, "old.zip"),
+		zipKey(nullSrc, "old.zip") + ".sig",
+	} {
+		rec, ok := got[key]
+		if !ok {
+			t.Errorf("no quarantine audit line for %q", key)
+			continue
+		}
+		if rec["dest_key"] != quarantinePrefix+key {
+			t.Errorf("%q dest_key = %v", key, rec["dest_key"])
+		}
+		if rec["dest_version_id"] == "" || rec["source_version_id"] == "" {
+			t.Errorf("%q missing version IDs: %v", key, rec)
+		}
+	}
+	if len(got) != 3 {
+		t.Errorf("quarantine audit lines = %d, want 3", len(got))
+	}
+}
+
+func TestApplyReapprovalRefetchesFromUpstream(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	b := newFakeBucket()
+	seedRemovableVersion(b)
+	a, ff, _ := newTestApplier(t, b)
+	plan, actual := removeOnlyPlan(t, b)
+	if err := a.Apply(ctx, plan, actual); err != nil {
+		t.Fatalf("yank Apply() unexpected error: %v", err)
+	}
+
+	// Re-approve 3.2.3: it must be fetched and verified again, never
+	// restored from the quarantined copy.
+	desired := nullState(map[string][]string{"3.2.3": {"linux_amd64"}})
+	plan, actual = planAgainst(t, b, desired)
+	if len(plan.Add) != 1 {
+		t.Fatalf("re-approval plan = %+v, want one add", plan)
+	}
+	if err := a.Apply(ctx, plan, actual); err != nil {
+		t.Fatalf("re-approval Apply() unexpected error: %v", err)
+	}
+	if want := []string{nullSrc + " 3.2.3 linux_amd64"}; !slices.Equal(ff.calls, want) {
+		t.Errorf("fetch calls = %v, want %v", ff.calls, want)
+	}
+	got, _, err := b.Get(ctx, quarantinePrefix+zipKey(nullSrc, "old.zip"))
+	if err != nil || string(got) != "old zip bytes" {
+		t.Errorf("quarantined copy changed by re-approval: %q, %v", got, err)
 	}
 }

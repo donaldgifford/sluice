@@ -166,11 +166,11 @@ documented above) changes the contract as follows, loudly:
   mode. The design therefore requires a single group across plan-on-main and
   apply (already the DESIGN-0003 shape) and forbids parallel applies —
   documented, not enforced in code.
-- Audit `version_id` fields are empty in degraded mode (no versions exist). Yank
-  (`Delete`) is permanent — nothing to retain for forensics. Operators wanting a
-  forensic trail use the recycle-bin pattern (copy to a `_retired/` prefix
-  before delete; see Open Questions 6) plus the cosign signatures/attestations,
-  which still verify independently of storage.
+- Audit `version_id` fields are empty in degraded mode (no versions exist).
+  Yanks keep their forensic trail by quarantine (amended 2026-12-08, IMPL-0003):
+  every backend copies yanked artifacts to `_quarantine/` before removing them
+  from serving keys, superseding the degraded-only `_retired/` recycle bin. The
+  cosign signatures and attestations still verify independently of storage.
 - The DESIGN-0002 posture (VPCE-scoped anonymous reads, deny-delete,
   deny-policy-mutation) has no expression on Garage: no bucket policies exist.
   It is replaced by three controls — Garage per-key read/write grants (publisher
@@ -265,8 +265,8 @@ Worked path (Garage v2.x):
 ## Data Model
 
 None. Object layout, index schema, and audit-log shape are backend-independent;
-in degraded mode `version_id` audit fields are empty strings and yank leaves no
-prior version behind.
+in degraded mode `version_id` audit fields are empty strings and the
+`_quarantine/` copy is the only record of a yanked version.
 
 ## Testing Strategy
 
@@ -349,7 +349,10 @@ All resolved (2026-09-16) — all-(a), recorded below per question.
    - Other: \_\_\_
 6. **How do we preserve yank forensics without object versioning?** **Resolved
    (2026-09-16): (a).** Recycle-bin `_retired/` copy-before-delete; cosign
-   material remains independent tamper evidence.
+   material remains independent tamper evidence. **Superseded 2026-12-08
+   (IMPL-0003):** the same copy-before-remove now runs on every backend under
+   `_quarantine/`, with a quarantine record; existing `_retired/` objects are
+   migrated.
    - a. (Recommended) Recycle-bin pattern: `apply` copies yanked artifacts to a
      `_retired/` prefix (retention-managed) before deleting. Cheap, keeps the
      forensic trail the audit log points at.

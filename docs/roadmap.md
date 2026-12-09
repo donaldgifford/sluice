@@ -11,13 +11,13 @@ tracking was split per-design (2026-08-01).
 
 ## Workstreams
 
-| #   | Workstream            | Design      | Home repo             | Tracking                                                                                                                                           | Gated on                 |
-| --- | --------------------- | ----------- | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
-| 1   | sluice CLI            | DESIGN-0001 | sluice (this repo)    | [IMPL-0001](impl/0001-sluice-provider-mirror-cli.md)                                                                                               | —                        |
-| 2   | Mirror bucket module  | DESIGN-0002 | shared modules family | IMPL there at kickoff — reuse analysis in DESIGN-0002 (family covers baseline; deny statements + `mirror_url` are new; publisher role out of band) | —                        |
-| 3   | Operational pipelines | DESIGN-0003 | sluice + governance   | split per repo at kickoff                                                                                                                          | INV-0001 (verifier only) |
-| 4   | Policy library        | DESIGN-0004 | governance repo       | IMPL there at kickoff                                                                                                                              | —                        |
-| 5   | Rollout and cutover   | program     | — (org-wide)          | this doc, below                                                                                                                                    | 1–4                      |
+| #   | Workstream            | Design      | Home repo           | Tracking                                                                                                                                                             | Gated on                 |
+| --- | --------------------- | ----------- | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
+| 1   | sluice CLI            | DESIGN-0001 | sluice (this repo)  | [IMPL-0001](impl/0001-sluice-provider-mirror-cli.md)                                                                                                                 | —                        |
+| 2   | Mirror bucket module  | DESIGN-0002 | sluice (this repo)  | [IMPL-0003](impl/0003-provider-mirror-bucket-terraform-module.md) — copyable example under `examples/terraform/`, bucket contract in `mirror-bucket-requirements.md` | —                        |
+| 3   | Operational pipelines | DESIGN-0003 | sluice + governance | split per repo at kickoff                                                                                                                                            | INV-0001 (verifier only) |
+| 4   | Policy library        | DESIGN-0004 | governance repo     | IMPL there at kickoff                                                                                                                                                | —                        |
+| 5   | Rollout and cutover   | program     | — (org-wide)        | this doc, below                                                                                                                                                      | 1–4                      |
 
 ## Status
 
@@ -74,16 +74,16 @@ four designs own. Depends on all prior workstreams.
 
 ## Deliverables map
 
-| Repo             | Artifact                                              | Workstream |
-| ---------------- | ----------------------------------------------------- | ---------- |
-| sluice           | `internal/{config,mirror,registry,hash,publish}`      | 1          |
-| sluice           | `cmd/sluice` command wiring, exit codes               | 1          |
-| sluice           | composite plan-comment action                         | 3          |
-| per INV-0001     | mirror verifier (runtime shape + code home)           | 3          |
-| shared modules   | mirror bucket module + libtftest suite                | 2          |
-| governance repo  | manifest HCL, plan/apply/backstop workflows, Renovate | 3          |
-| governance repo  | `policy/`, `defs/`, generator, bundle pipeline        | 4          |
-| platform account | bucket root module, verifier deploy, Atlantis wiring  | 2, 3, 5    |
+| Repo             | Artifact                                                             | Workstream |
+| ---------------- | -------------------------------------------------------------------- | ---------- |
+| sluice           | `internal/{config,mirror,registry,hash,publish}`                     | 1          |
+| sluice           | `cmd/sluice` command wiring, exit codes                              | 1          |
+| sluice           | composite plan-comment action                                        | 3          |
+| per INV-0001     | mirror verifier (runtime shape + code home)                          | 3          |
+| sluice           | `examples/terraform/mirror-bucket` + `mirror-bucket-requirements.md` | 2          |
+| governance repo  | manifest HCL, plan/apply/backstop workflows, Renovate                | 3          |
+| governance repo  | `policy/`, `defs/`, generator, bundle pipeline                       | 4          |
+| platform account | bucket root module, verifier deploy, Atlantis wiring                 | 2, 3, 5    |
 
 ## Cross-cutting dependencies
 

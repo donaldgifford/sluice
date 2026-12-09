@@ -56,3 +56,9 @@ dist/
 
 # donald-loop runtime state
 .claude/donald-loop.local.md
+
+# Terraform working files from examples/ (init, test)
+.terraform/
+.terraform.lock.hcl
+*.tfstate
+*.tfstate.*

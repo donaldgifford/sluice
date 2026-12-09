@@ -277,7 +277,7 @@ concurrent modification → abort with exit 3 and a message to re-plan.
 Degraded backends (DESIGN-0005: no versioning or ignored preconditions, as
 detected by the startup probe) refuse `apply` pre-mutation with exit 1 unless
 `--allow-unversioned-backend` is given; opted-in applies warn once in the audit
-trail and retire yanked artifacts under `_retired/` instead of versioning them.
+trail. Yanks quarantine identically on every backend (below).
 
 Signing identity comes from `--cosign-key` (a KMS URI or key file; empty means
 keyless OIDC) and `--authorizing-commit` (defaults to `$GITHUB_SHA`). There is
@@ -285,7 +285,25 @@ no flag to skip signing. `cosign` 2.4 or newer must be on `PATH`; `apply`
 preflights it before any fetch or write, so a missing or too-old binary fails
 before anything is touched.
 
-Removals: rewrite `index.json`, delete `<version>.json`, leave zips.
+Removals (yanks) quarantine the version, in this order:
+
+1. Rewrite `index.json` without the version (the same conditional write as a
+   publish). New installs stop here.
+2. Copy `<version>.json`, every platform zip, and their signing outputs to
+   `_quarantine/<same key>`, then write the quarantine record
+   `_quarantine/<source>/<version>.quarantine.json` (provider, version, per
+   platform `h1:` and SHA-256, authorizing commit, timestamp).
+3. Remove the originals from their serving keys: zips and signing outputs first,
+   `<version>.json` last.
+
+A version document still at its serving key but absent from its index is an
+unfinished yank; the next `plan` shows it as a yank again and `apply` finishes
+it, so an interrupted run converges with no manual cleanup. Objects left under
+the legacy `_retired/` prefix are moved to `_quarantine/` by the next apply that
+has work. `plan` and drift detection ignore every `_`-prefixed key;
+`plan --verbose` lists quarantined versions. Re-adding a quarantined version to
+the manifest re-fetches and re-verifies it from upstream; quarantined copies are
+never restored.
 
 Every publish/retract emits one structured log line (the ingest audit trail):
 
@@ -299,6 +317,23 @@ Every publish/retract emits one structured log line (the ingest audit trail):
   "sha256": "...",
   "signing_key_id": "34365D9472D7468F",
   "s3_version_id": "..."
+}
+```
+
+A yank also emits one `quarantine` line per object it moves (the version
+document, each zip, and each signing output), carrying where the object was
+served, where its copy lives, and both version IDs (the copy's, and the delete
+marker's that removed the original; empty on unversioned backends):
+
+```json
+{
+  "action": "quarantine",
+  "provider": "registry.terraform.io/hashicorp/aws",
+  "version": "6.1.0",
+  "source_key": "registry.terraform.io/hashicorp/aws/terraform-provider-aws_6.1.0_linux_amd64.zip",
+  "dest_key": "_quarantine/registry.terraform.io/hashicorp/aws/terraform-provider-aws_6.1.0_linux_amd64.zip",
+  "dest_version_id": "...",
+  "source_version_id": "..."
 }
 ```
 
@@ -354,7 +389,11 @@ provider_installation {
 ## Behavior details
 
 - **AWS auth:** default credential chain; CI uses the publisher OIDC role
-  (Put/Get/List, no delete). `plan` needs read-only.
+  (`s3:GetObject`, `s3:PutObject`, `s3:DeleteObject`, `s3:ListBucket`; never
+  `s3:DeleteObjectVersion`, so deletes only write delete markers on a versioned
+  bucket). `plan` needs read-only (`s3:GetObject`, `s3:ListBucket`), except
+  `plan --verbose`, which runs the probe. The full contract is in
+  [`mirror-bucket-requirements.md`](mirror-bucket-requirements.md).
 - **Idempotency:** re-running a failed apply republishes staged artifacts;
   because the index is written last, consumers never observed the partial state
   and the retry converges.
@@ -370,9 +409,10 @@ provider_installation {
 
 1. Comment out (or delete) the version in the provider file with the CVE/ticket
    reference; PR with security review.
-2. Merge. CI `apply` rewrites the index and deletes the version JSON — new
-   installs are gone everywhere. The same commit regenerates the policy
-   allowlist data, cutting a policy bundle release.
+2. Merge. CI `apply` rewrites the index and quarantines the version's document,
+   zips, and signatures under `_quarantine/` — new installs are gone everywhere
+   and the old zip URLs no longer resolve. The same commit regenerates the
+   policy allowlist data, cutting a policy bundle release.
 3. The policy gate (Atlantis Conftest stage, repo-guardian) now denies any plan
    whose lock file pins the yanked version. This is the immediate control:
    already-initialized workspaces never re-contact the mirror, so the gate — not
