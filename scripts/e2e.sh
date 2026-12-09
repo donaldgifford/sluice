@@ -236,11 +236,14 @@ for key in "_quarantine/${YANK_ZIP}" "_quarantine/${YANK_SRC}/3.2.4.json" \
     || die "missing quarantined object ${key}"
 done
 
-rm -rf "${WORKDIR}/tf/.terraform" "${WORKDIR}/tf/.terraform.lock.hcl"
+# A fresh directory, not a cleaned one: on Linux the first init's
+# .terraform/ is owned by the container's root and cannot be removed here.
+mkdir "${WORKDIR}/tf-yank"
+cp "${REPO_ROOT}/e2e/main.tf" "${WORKDIR}/tf-yank/"
 log "running ${TOOL} init again; it must fail on the yanked version"
 if docker run --rm \
   --add-host localhost.localstack.cloud:host-gateway \
-  -v "${WORKDIR}/tf:/work" -w /work \
+  -v "${WORKDIR}/tf-yank:/work" -w /work \
   -v "${WORKDIR}/mirror.tfrc:/mirror.tfrc:ro" \
   -v "${WORKDIR}/localstack.pem:/localstack.pem:ro" \
   -e TF_CLI_CONFIG_FILE=/mirror.tfrc \
