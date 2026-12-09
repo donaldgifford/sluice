@@ -26,6 +26,10 @@ this project adheres to [Semantic Versioning](https://semver.org/).
 - *(examples)* Output mirror_url and publisher and planner policies
 - *(examples)* Add an optional GitHub OIDC publisher role example
 
+### Bug Fixes
+
+- *(e2e)* Run the post-yank init in a fresh directory
+
 ### Documentation
 
 - *(impl)* Draft plans for workstreams 2-4
