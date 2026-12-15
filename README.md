@@ -176,6 +176,8 @@ cmd/sluice/           main package — thin; wires commands
 internal/             library code (private to this module)
 actions/              composite actions: setup (install), plan-comment (PR plan)
 examples/terraform/   mirror bucket and publisher role examples
+examples/governance/  reference plan/apply/drift pipeline for the governance repo
+scripts/governance-e2e.sh  that pipeline end to end on LocalStack
 docs/                 rfc/ adr/ design/ impl/ investigation/
 docs/sluice-spec.md   HCL schema, commands, exit codes
 scripts/e2e.sh        the init oracle

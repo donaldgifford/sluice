@@ -290,11 +290,19 @@ LocalStack before any real bucket sees them.
 #### Success Criteria
 
 - From a clean LocalStack bucket, CI plans, applies, attests, and re-plans to an
-  empty diff using the reference workflows' own steps.
+  empty diff using the reference workflows' own steps. (`just governance-e2e`,
+  CI job `governance`.)
 - Two applies started together queue; neither is cancelled and the second sees
-  the first's result.
+  the first's result. (The harness serializes two concurrent applies with a lock
+  standing in for the `sluice-mirror` concurrency group: both succeed and the
+  second records `no_changes`. It also checks both workflows declare the group
+  with `cancel-in-progress: false`; GitHub's own queueing is not exercised
+  outside a real repository.)
 - An out-of-band bucket write turns the backstop red with a readable diff.
-- Every apply leaves one verifiable attestation under `_meta/`.
+  (Harness step 8: exit 2 and a `remove (yank)` row for the injected version.)
+- Every apply leaves one verifiable attestation under `_meta/`. (Every
+  `sluice-apply.sh` try writes one; the harness verifies the first with
+  `cosign verify-blob-attestation` and checks the outcomes of the rest.)
 
 <!--docz:criteria:end-->
 <!--docz:phase:end-->
