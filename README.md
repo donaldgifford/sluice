@@ -178,6 +178,7 @@ actions/              composite actions: setup (install), plan-comment (PR plan)
 examples/terraform/   mirror bucket and publisher role examples
 examples/governance/  reference plan/apply/drift pipeline for the governance repo
 scripts/governance-e2e.sh  that pipeline end to end on LocalStack
+scripts/renovate-fixtures.sh  the example Renovate configs against fixtures
 docs/                 rfc/ adr/ design/ impl/ investigation/
 docs/sluice-spec.md   HCL schema, commands, exit codes
 scripts/e2e.sh        the init oracle

@@ -370,6 +370,11 @@ Automate both directions of the version flow so humans only review PRs.
 The edge-triggered check behind the level-triggered backstop. Gated on INV-0001,
 whose Findings, Conclusion, and Recommendation are still empty.
 
+**Deferred - human required (2026-12-15):** every task below waits on INV-0001,
+a decision for the maintainer. The current leaning is to ship both shapes as
+options (an EventBridge-triggered Lambda and an SQS-fed sidecar) over one shared
+verification core, so the INV may conclude "both" rather than pick one.
+
 <!--docz:tasks:start-->
 
 #### Tasks
@@ -420,6 +425,8 @@ whose Findings, Conclusion, and Recommendation are still empty.
 
 DESIGN-0003's migration plan against a real bucket. These tasks need real
 infrastructure and are `deferred - human required`.
+
+**Deferred - human required:** all tasks in this phase.
 
 <!--docz:tasks:start-->
 
