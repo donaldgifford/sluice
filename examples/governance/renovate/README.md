@@ -43,9 +43,13 @@ and turns the keys of its `versions` object into releases:
 ```
 
 Two package rules redirect `terraform-provider` lookups (from the built-in
-`terraform` manager) to that datasource, one per upstream registry hostname, so
-Renovate can only propose versions the mirror already serves. A version yanked
-from the mirror disappears from `index.json` and stops being proposed.
+`terraform` manager) to that datasource, so Renovate can only propose versions
+the mirror already serves. The first catches every lookup under the mirror's
+`registry.terraform.io/` directory (a default-registry source such as
+`hashicorp/null` carries no registry URL to match on); the second re-points
+`registry.opentofu.org/...` sources to their own directory. Add one like it for
+each other hostname the mirror serves. A version yanked from the mirror
+disappears from `index.json` and stops being proposed.
 
 Replace `https://mirror.example.com` with the mirror's base URL: the same URL
 your `.terraformrc` `network_mirror` block uses.
@@ -66,25 +70,25 @@ The outflow datasource reads the mirror over HTTPS on every Renovate run.
 
 The `fixtures/` directory has a manifest (`governance/`), a consumer
 (`consumer/`), and a canned mirror (`mirror/`) serving `hashicorp/null` 3.2.2
-and 3.2.3.
+and 3.2.3. In the sluice repo, `just renovate-fixtures`
+([`scripts/renovate-fixtures.sh`](../../../scripts/renovate-fixtures.sh)) runs
+these checks in the official Renovate image:
+
+1. both configs pass `renovate-config-validator --strict`;
+2. inflow proposes an upstream version newer than each list's last entry, as an
+   addition after it, and looks the OpenTofu block up in the OpenTofu registry;
+3. outflow, pointed at the canned mirror, offers `hashicorp/null` 3.2.3 only,
+   not upstream's latest;
+4. with 3.2.3 deleted from the index (a yank), outflow offers nothing.
+
+To try a config by hand, run a lookup-only dry run in a fixture directory:
 
 ```bash
-# Both configs are valid
-renovate-config-validator --strict governance.json consumer.json
-
-# Inflow: proposes upstream versions newer than each list's last entry
 cd fixtures/governance
-RENOVATE_CONFIG_FILE=../../governance.json LOG_LEVEL=debug \
-  renovate --platform=local --dry-run=lookup
-
-# Outflow: serve the canned mirror, point the datasource at it, and expect
-# only 3.2.3 for hashicorp/null
-python3 -m http.server -d ../mirror 8000 &
-cd ../consumer
-sed 's#https://mirror.example.com#http://localhost:8000#' ../../consumer.json >/tmp/consumer.json
-RENOVATE_CONFIG_FILE=/tmp/consumer.json LOG_LEVEL=debug \
-  renovate --platform=local --dry-run=lookup
+docker run --rm -v "$PWD/../..:/cfg:ro" -w /cfg/fixtures/governance \
+  -e RENOVATE_CONFIG_FILE=/cfg/governance.json -e LOG_LEVEL=debug \
+  ghcr.io/renovatebot/renovate --platform=local --dry-run=lookup
 ```
 
-Delete `3.2.3` from the fixture `index.json` and rerun the outflow lookup: there
-is no update left to propose.
+The consumer's mirror URL must be reachable from inside the container; the
+script serves the fixture on the host and uses `host.docker.internal`.

@@ -69,6 +69,11 @@ e2e tool="terraform": build
 governance-e2e: build
     @./scripts/governance-e2e.sh
 
+# Renovate configs (examples/governance/renovate) against their fixtures, in Docker
+[group('test')]
+renovate-fixtures:
+    @./scripts/renovate-fixtures.sh
+
 # Run integration tests (//go:build integration), which need external services
 [group('test')]
 test-integration:

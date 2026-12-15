@@ -12,9 +12,8 @@
   },
   "packageRules": [
     {
-      "description": "Default-registry providers (source = \"hashicorp/null\"): look them up in the mirror, never upstream.",
+      "description": "Every provider lookup goes to the mirror, never upstream. A default-registry source (\"hashicorp/null\") carries no registryUrl, so this rule matches all of them; the next rule re-points other hostnames.",
       "matchDatasources": ["terraform-provider"],
-      "matchRegistryUrls": ["https://registry.terraform.io"],
       "overrideDatasource": "custom.sluice-mirror",
       "overridePackageName": "registry.terraform.io/{{{packageName}}}"
     },

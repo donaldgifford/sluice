@@ -339,13 +339,9 @@ Automate both directions of the version flow so humans only review PRs.
 - [x] Add a standard, self-contained Renovate example under
       `examples/governance/renovate/`, based on our config but with no
       dependency on the org presets, so other users can copy it as is.
-- [ ] Fixture tests: a sample manifest and a canned `index.json`, validated with
-      `renovate-config-validator` and a local dry run. **Blocked:** the fixtures
-      and the commands are in `examples/governance/renovate/`, but Renovate is
-      not installable here yet (`mise`'s npm supply-chain policy rejects one of
-      its transitive packages for missing provenance). The inflow regexes are
-      checked against the fixture manifest; the configs themselves have not been
-      run.
+- [x] Fixture tests: a sample manifest and a canned `index.json`, validated with
+      `renovate-config-validator` and a local dry run.
+      (`just     renovate-fixtures`, in the official Renovate image.)
 - [x] Document reachability: the outflow datasource needs to read the mirror, so
       hosted Renovate cannot reach a VPC-only bucket.
 
@@ -356,10 +352,11 @@ Automate both directions of the version flow so humans only review PRs.
 #### Success Criteria
 
 - A dry run against the fixture manifest proposes an upstream version that is
-  not yet listed, as an addition.
+  not yet listed, as an addition. (Script step 2: every block gets an update
+  whose replace target is the list's last entry and closing bracket.)
 - A dry run against a consumer fixture proposes only versions present in the
-  fixture `index.json`.
-- A version yanked from the fixture index stops being proposed.
+  fixture `index.json`. (Step 3: 3.2.3, while upstream offers newer.)
+- A version yanked from the fixture index stops being proposed. (Step 4.)
 
 <!--docz:criteria:end-->
 <!--docz:phase:end-->
@@ -491,7 +488,8 @@ infrastructure and are `deferred - human required`.
       concurrency and out-of-band drift cases.
 - [x] Attestation round trip: every CI apply's `_meta/` object verifies with
       `cosign`.
-- [ ] Renovate fixture dry runs for inflow and outflow.
+- [x] Renovate fixture dry runs for inflow and outflow
+      (`just renovate-fixtures`).
 - [ ] Verifier unit and integration tests with recorded events (Phase 5).
 - [ ] `just ci` green; coverage floor holds for any new `internal/` package.
 - [ ] Game-day against real infrastructure (Phase 6, deferred).
