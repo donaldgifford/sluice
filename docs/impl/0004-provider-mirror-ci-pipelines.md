@@ -265,10 +265,14 @@ LocalStack before any real bucket sees them.
       job summary, and fail the job for a human.
 - [ ] Registry-outage handling: bounded retry with backoff around `apply`, then
       fail; confirm a failed apply leaves the index untouched.
-- [ ] Run-level attestation per Open Question 5: cosign over the applied change
+- [x] Run-level attestation per Open Question 5: cosign over the applied change
       set plus outcome, stored under `_meta/`, keyed so one run maps to one
       evidence object. Note that `apply --json` prints the plan today and does
-      not carry an outcome.
+      not carry an outcome. Done as `apply --attest-run`: a record and its
+      Sigstore bundle at `_meta/runs/<run-id>.json[.sigstore.json]`. Finding
+      along the way: the per-artifact `.intoto.jsonl` files `apply` uploads are
+      cosign's `--output-attestation`, the unsigned in-toto statement, not a
+      signed envelope; Phase 5's artifact check needs a signed form.
 - [ ] Daily drift backstop: scheduled `plan --detailed-exitcode`; on exit 2 open
       or update a single drift issue and alert per Open Question 9; on exit 0
       close the issue.

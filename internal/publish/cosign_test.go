@@ -38,9 +38,9 @@ func (r *fakeRunner) run(_ context.Context, bin string, args []string) ([]byte, 
 	if sub == "version" {
 		return []byte(`{"gitVersion":"` + r.version + `"}`), nil
 	}
-	// Create every --output-* file named in the args.
+	// Create every --output-* and --bundle file named in the args.
 	for i, a := range args {
-		if strings.HasPrefix(a, "--output-") && i+1 < len(args) {
+		if (strings.HasPrefix(a, "--output-") || a == "--bundle") && i+1 < len(args) {
 			if err := os.WriteFile(args[i+1], []byte(sub+" output"), 0o600); err != nil {
 				return nil, err
 			}

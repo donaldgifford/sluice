@@ -187,6 +187,7 @@ sluice validate  [--config-dir DIR | --config-file FILE] [--s3-endpoint URL] [--
 sluice plan      [--config-dir DIR | --config-file FILE] [--json] [--detailed-exitcode] [--verbose] [--s3-endpoint URL] [--s3-path-style]
 sluice apply     [--config-dir DIR | --config-file FILE] [--auto-approve] [--json]
                  [--cosign-key REF] [--authorizing-commit SHA] [--allow-unversioned-backend] [--s3-endpoint URL] [--s3-path-style]
+                 [--attest-run [--run-id ID] [--run-url URL] [--run-repository OWNER/REPO]]
 sluice export    [--config-dir DIR | --config-file FILE] [--out FILE] [--s3-endpoint URL] [--s3-path-style]
 sluice bootstrap PATH... [--out FILE]
 sluice render-plan [FILE] [--title TEXT] [--max-bytes N] [--out FILE]
@@ -389,6 +390,35 @@ registry.terraform.io/
       6.3.0.json                                   {"archives":{"linux_amd64":{"url":"terraform-provider-aws_6.3.0_linux_amd64.zip","hashes":["h1:..."]}}}
       terraform-provider-aws_6.3.0_linux_amd64.zip
 ```
+
+Run evidence from `apply --attest-run` lives under the reserved `_meta/runs/`
+prefix, one pair per CI run:
+
+```text
+_meta/runs/
+  1234567890-1.json                  run record: plan, outcome, commit, run URL, times
+  1234567890-1.json.sigstore.json    Sigstore bundle: signed in-toto attestation over the record
+```
+
+The record is both the attestation's subject and its predicate (type
+`https://github.com/donaldgifford/sluice/apply-run/v1`). `outcome` is `applied`,
+`no_changes`, `conflict`, or `failed`; a failed run also carries `error`. The
+run ID defaults to `$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT`, so each attempt keeps
+its own record, and in full mode both writes are create-only, so evidence is
+never overwritten. Verify a record with:
+
+```sh
+cosign verify-blob-attestation --key cosign.pub \
+  --type https://github.com/donaldgifford/sluice/apply-run/v1 \
+  --bundle 1234567890-1.json.sigstore.json --new-bundle-format 1234567890-1.json
+```
+
+(keyless: replace `--key` with `--certificate-identity` and
+`--certificate-oidc-issuer` for the publishing workflow). The record is written
+after the apply finishes, success or not, and the exit code still reflects the
+apply. `--attest-run` requires `--auto-approve`. This is audit evidence binding
+a change set to a commit and a CI run (DESIGN-0003 Open Question 2); it does not
+stop an out-of-band write.
 
 Consumed by Terraform via:
 

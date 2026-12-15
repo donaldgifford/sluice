@@ -22,10 +22,14 @@ import (
 // crypto facts are nominal.
 type fakeFetcher struct {
 	calls int
+	err   error // when set, every fetch fails with it
 }
 
 func (f *fakeFetcher) FetchVerified(_ context.Context, source, version string, p config.Platform, destDir string) (*registry.Artifact, error) {
 	f.calls++
+	if f.err != nil {
+		return nil, f.err
+	}
 	typ := source[strings.LastIndex(source, "/")+1:]
 	name := fmt.Sprintf("terraform-provider-%s_%s_%s.zip", typ, version, p)
 	path := filepath.Join(destDir, name)
@@ -53,7 +57,7 @@ fi
 prev=""
 for a in "$@"; do
   case "$prev" in
-    --output-signature|--output-certificate|--output-attestation) echo fake > "$a" ;;
+    --output-signature|--output-certificate|--output-attestation|--bundle) echo fake > "$a" ;;
   esac
   prev="$a"
 done
@@ -80,7 +84,7 @@ func TestRunApplyJSONRequiresAutoApprove(t *testing.T) {
 
 	deps, _ := testApplyDeps(&fakeBucket{})
 	err := runApply(context.Background(), loadPlanManifest(t), deps,
-		applyOpts{jsonOut: true}, strings.NewReader(""), &bytes.Buffer{})
+		&applyOpts{jsonOut: true}, strings.NewReader(""), &bytes.Buffer{})
 	if err == nil || !strings.Contains(err.Error(), "requires --auto-approve") {
 		t.Fatalf("runApply() error = %v, want auto-approve requirement", err)
 	}
@@ -93,7 +97,7 @@ func TestRunApplyEmptyPlanIsNoOp(t *testing.T) {
 	deps, ff := testApplyDeps(b)
 	var out bytes.Buffer
 	err := runApply(context.Background(), loadPlanManifest(t), deps,
-		applyOpts{}, strings.NewReader(""), &out)
+		&applyOpts{}, strings.NewReader(""), &out)
 	if err != nil {
 		t.Fatalf("runApply() unexpected error: %v", err)
 	}
@@ -114,7 +118,7 @@ func TestRunApplyDeclinedConfirmationChangesNothing(t *testing.T) {
 	var out bytes.Buffer
 
 	err := runApply(context.Background(), loadPlanManifest(t), deps,
-		applyOpts{}, strings.NewReader("no\n"), &out)
+		&applyOpts{}, strings.NewReader("no\n"), &out)
 	if err == nil || !strings.Contains(err.Error(), "apply cancelled") {
 		t.Fatalf("runApply() error = %v, want cancellation", err)
 	}
@@ -134,7 +138,7 @@ func TestRunApplyEOFDeclines(t *testing.T) {
 	b.writable = true
 	deps, _ := testApplyDeps(b)
 	err := runApply(context.Background(), loadPlanManifest(t), deps,
-		applyOpts{}, strings.NewReader(""), &bytes.Buffer{})
+		&applyOpts{}, strings.NewReader(""), &bytes.Buffer{})
 	if err == nil || !strings.Contains(err.Error(), "apply cancelled") {
 		t.Fatalf("runApply() error = %v, want cancellation on EOF", err)
 	}
@@ -154,7 +158,7 @@ func TestRunApplyConfirmedEndToEnd(t *testing.T) {
 	m := loadPlanManifest(t)
 	var out bytes.Buffer
 
-	err := runApply(context.Background(), m, deps, applyOpts{}, strings.NewReader("yes\n"), &out)
+	err := runApply(context.Background(), m, deps, &applyOpts{}, strings.NewReader("yes\n"), &out)
 	if err != nil {
 		t.Fatalf("runApply() unexpected error: %v", err)
 	}
@@ -192,7 +196,7 @@ func TestRunApplyAutoApproveSkipsPrompt(t *testing.T) {
 	// Empty stdin: would decline if prompted; auto-approve must not
 	// prompt.
 	err := runApply(context.Background(), loadPlanManifest(t), deps,
-		applyOpts{autoApprove: true}, strings.NewReader(""), &out)
+		&applyOpts{autoApprove: true}, strings.NewReader(""), &out)
 	if err != nil {
 		t.Fatalf("runApply() unexpected error: %v", err)
 	}
@@ -230,7 +234,7 @@ func TestRunApplyDegradedRefusesWithoutFlag(t *testing.T) {
 	var out bytes.Buffer
 
 	err := runApply(context.Background(), loadPlanManifest(t), deps,
-		applyOpts{autoApprove: true}, strings.NewReader(""), &out)
+		&applyOpts{autoApprove: true}, strings.NewReader(""), &out)
 	if err == nil || !strings.Contains(err.Error(), "--allow-unversioned-backend") {
 		t.Fatalf("runApply() error = %v, want degraded refusal naming the flag", err)
 	}
@@ -258,7 +262,7 @@ func TestRunApplyDegradedOptInProceeds(t *testing.T) {
 	var out bytes.Buffer
 
 	err := runApply(context.Background(), loadPlanManifest(t), deps,
-		applyOpts{autoApprove: true, allowUnversioned: true}, strings.NewReader(""), &out)
+		&applyOpts{autoApprove: true, allowUnversioned: true}, strings.NewReader(""), &out)
 	if err != nil {
 		t.Fatalf("runApply() unexpected error: %v", err)
 	}
