@@ -498,7 +498,7 @@ infrastructure and are `deferred - human required`.
 - [x] Renovate fixture dry runs for inflow and outflow
       (`just renovate-fixtures`).
 - [ ] Verifier unit and integration tests with recorded events (Phase 5).
-- [ ] `just ci` green; coverage floor holds for any new `internal/` package.
+- [x] `just ci` green; coverage floor holds for any new `internal/` package.
 - [ ] Game-day against real infrastructure (Phase 6, deferred).
 
 <!--docz:testing:end-->

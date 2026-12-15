@@ -3,6 +3,41 @@
 All notable changes to this project are documented here. The format is
 based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 this project adheres to [Semantic Versioning](https://semver.org/).
+## [unreleased]
+
+### Features
+
+- *(actions)* Add a setup action that installs a verified sluice and cosign
+- *(schema)* Publish the plan --json JSON Schema and validate real output against it
+- *(render-plan)* Render plan --json as Markdown tables per provider
+- *(actions)* Add the plan-comment action with a sticky PR comment
+- *(apply)* Attest each CI run under _meta/runs with --attest-run
+- *(examples)* Add the governance repo skeleton with the hashicorp/null canary
+- *(examples)* Add the reference plan, apply, and drift workflows
+- *(examples)* Add inflow and outflow Renovate configs for the mirror
+
+### Documentation
+
+- *(impl)* Audit the CLI pipeline against DESIGN-0003
+- *(design)* Amend DESIGN-0003 for archives-only releases on GitHub Releases
+- Document GitHub Releases install and publish the release signing key
+- *(impl)* Defer adding sluice to the internal tool registry
+- Document the manual, verified install for non-Actions CI
+- List actions/ and examples/ in the layout
+- Close out Phase 3 of IMPL-0004
+- Close out Phase 4 of IMPL-0004 and defer Phases 5 and 6
+
+### Testing
+
+- *(planmd)* Golden-file tests for the Markdown plan renderer
+- *(examples)* Dry-run the Renovate configs against fixtures
+
+### Miscellaneous Tasks
+
+- Exercise the setup action on Linux and macOS and against tampered releases
+- Plan an add and a yank in the plan-comment job; close out Phase 2
+- Run the reference governance pipeline end to end on LocalStack
+
 ## [0.2.0] - 2026-12-15
 
 ### Features
