@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/donaldgifford/sluice/blob/main/docs/schemas/plan.schema.json",
+  "title": "sluice plan --json",
+  "description": "The output of `sluice plan --json`: the change set between the manifest and the mirror. This is the contract between sluice and anything that reads a plan (the plan-comment action, bots, dashboards). Every array is always present, empty when there is nothing of that kind. Providers sort lexically, versions version-aware, platforms lexically.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["add", "remove", "add_platform"],
+  "properties": {
+    "add": {
+      "description": "Versions the manifest approves that the mirror does not serve, with every platform to publish.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/versionChange" }
+    },
+    "remove": {
+      "description": "Versions the mirror serves that the manifest no longer approves: yanks. Each is moved to _quarantine/.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/versionRef" }
+    },
+    "add_platform": {
+      "description": "Versions the mirror serves that are missing platforms the manifest now asks for; lists only the missing platforms.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/versionChange" }
+    }
+  },
+  "$defs": {
+    "provider": {
+      "description": "Fully qualified, lowercase provider address: hostname/namespace/type.",
+      "type": "string",
+      "pattern": "^[a-z0-9.-]+(:[0-9]+)?/[a-z0-9_-]+/[a-z0-9_-]+$"
+    },
+    "version": {
+      "description": "An exact version, as Terraform's registry protocol uses it.",
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.-]+)?(\\+[0-9A-Za-z.-]+)?$"
+    },
+    "platform": {
+      "description": "A Terraform platform, os_arch.",
+      "type": "string",
+      "pattern": "^[a-z0-9]+_[a-z0-9]+$"
+    },
+    "versionRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["provider", "version"],
+      "properties": {
+        "provider": { "$ref": "#/$defs/provider" },
+        "version": { "$ref": "#/$defs/version" }
+      }
+    },
+    "versionChange": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["provider", "version", "platforms"],
+      "properties": {
+        "provider": { "$ref": "#/$defs/provider" },
+        "version": { "$ref": "#/$defs/version" },
+        "platforms": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/platform" }
+        }
+      }
+    }
+  }
+}

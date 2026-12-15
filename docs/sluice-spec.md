@@ -223,7 +223,9 @@ registry.terraform.io/cloudflare/cloudflare
 Plan: 1 to add, 1 to remove, 1 platform change.
 ```
 
-`--json` output (stable contract for the PR comment bot):
+`--json` output (stable contract for the PR comment bot, published as the JSON
+Schema [`docs/schemas/plan.schema.json`](schemas/plan.schema.json); a test
+validates real output against it):
 
 ```json
 {

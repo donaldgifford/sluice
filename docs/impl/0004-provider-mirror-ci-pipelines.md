@@ -193,7 +193,7 @@ rely on it.
 
 #### Tasks
 
-- [ ] Publish the `plan --json` schema as `docs/schemas/plan.schema.json` (the
+- [x] Publish the `plan --json` schema as `docs/schemas/plan.schema.json` (the
       `add` / `remove` / `add_platform` shape in `docs/sluice-spec.md`) and add
       a test that validates real plan output against it.
 - [ ] Implement the Markdown renderer per Open Question 4: one table per
@@ -461,7 +461,7 @@ infrastructure and are `deferred - human required`.
 
 - [x] Setup action exercised in CI against a real release, including a
       tampered-artifact negative test.
-- [ ] Plan JSON validated against the published schema.
+- [x] Plan JSON validated against the published schema.
 - [ ] Golden-file tests for the Markdown renderer.
 - [ ] Reference pipeline run end to end against LocalStack in CI, including the
       concurrency and out-of-band drift cases.
