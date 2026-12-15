@@ -11,6 +11,32 @@ except through that gate.
 There is no state file. The mirror's own `index.json` and `<version>.json` are
 the record — what Terraform can see _is_ the state.
 
+## Install
+
+Releases are published on
+[GitHub Releases](https://github.com/donaldgifford/sluice/releases): `.tar.gz`
+archives for linux and darwin on amd64 and arm64, a `checksums.txt` signed with
+GPG key `C47D59D86FC24BAEC5BB32712E2CEA0BC2BD8D59`
+([`actions/setup/release-signing-key.asc`](actions/setup/release-signing-key.asc)),
+and an SPDX SBOM per archive.
+
+In GitHub Actions, use the setup action. It downloads the archive for the
+runner, verifies it against the signed checksums, installs a compatible
+`cosign`, and puts both on `PATH`:
+
+```yaml
+- uses: donaldgifford/sluice/actions/setup@v0.3.0 # or a commit SHA
+  with:
+    version: 0.3.0 # required; there is no "latest"
+- run: sluice validate --config-dir approved-providers
+```
+
+On a developer machine, use mise's `github:` backend:
+
+```sh
+mise use github:donaldgifford/sluice@0.3.0
+```
+
 ## Quickstart
 
 ```sh

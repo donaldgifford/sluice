@@ -145,7 +145,7 @@ by line, against `ci.yml`, `release.yml`, and `.goreleaser.yml`:
 - [x] Audit `ci.yml` and `release.yml` against DESIGN-0003's "CLI repository
       pipeline" and record each line as done, changed, or dropped.
 - [x] Amend DESIGN-0003: releases are archives only, with no container image.
-- [ ] Document GitHub Releases as the public install path in the README: the
+- [x] Document GitHub Releases as the public install path in the README: the
       setup action in CI and mise's `github:` backend on developer machines.
 - [ ] Add `sluice` to our internal tool registry as well. This is for our own
       use only: the repo is public, so the public docs do not point at it.
