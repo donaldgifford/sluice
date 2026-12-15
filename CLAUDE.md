@@ -23,6 +23,8 @@ with `docs/sluice-spec.md` and `docs/roadmap.md`.
 ```text
 cmd/sluice/          # main package — keep thin; wire commands, call internal/
 internal/            # library code; not importable outside this module
+actions/             # composite actions other repos `uses:` (setup, ...)
+examples/            # copy-and-adapt examples (terraform/, ...)
 docs/                # docz-managed: rfc/ adr/ design/ impl/ investigation/
 docs/sluice-spec.md  # working spec: HCL schema, commands, exit codes
 docs/roadmap.md      # program roadmap across the mirror workstreams
