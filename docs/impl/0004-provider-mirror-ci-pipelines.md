@@ -250,20 +250,20 @@ LocalStack before any real bucket sees them.
 - [x] Manifest skeleton: a `mirror` block plus a permanent canary provider
       (`hashicorp/null`), so every apply and every drift plan verifies one real
       provider end to end.
-- [ ] Plan-on-PR workflow: setup action, plan-comment action, read-only
+- [x] Plan-on-PR workflow: setup action, plan-comment action, read-only
       credentials, `runs-on` as an input defaulting to the self-hosted VPC
       runner label.
-- [ ] Apply-on-merge workflow: `apply --auto-approve` under the publisher
+- [x] Apply-on-merge workflow: `apply --auto-approve` under the publisher
       identity, wrapped in a GitHub environment with reviewers disabled and
       deployment logging on.
-- [ ] Document the publisher OIDC trust condition
+- [x] Document the publisher OIDC trust condition
       (`repo:<org>/<repo>:ref:refs/heads/main`) and the role policy, linking to
       the requirements contract from IMPL-0003.
-- [ ] One `concurrency` group shared by plan-on-main, apply, and the backstop,
+- [x] One `concurrency` group shared by plan-on-main, apply, and the backstop,
       with `cancel-in-progress: false`, so runs queue and nothing is cancelled.
-- [ ] Conflict handling: on exit 3, re-run `plan`, attach the fresh diff to the
+- [x] Conflict handling: on exit 3, re-run `plan`, attach the fresh diff to the
       job summary, and fail the job for a human.
-- [ ] Registry-outage handling: bounded retry with backoff around `apply`, then
+- [x] Registry-outage handling: bounded retry with backoff around `apply`, then
       fail; confirm a failed apply leaves the index untouched.
 - [x] Run-level attestation per Open Question 5: cosign over the applied change
       set plus outcome, stored under `_meta/`, keyed so one run maps to one
@@ -273,14 +273,14 @@ LocalStack before any real bucket sees them.
       along the way: the per-artifact `.intoto.jsonl` files `apply` uploads are
       cosign's `--output-attestation`, the unsigned in-toto statement, not a
       signed envelope; Phase 5's artifact check needs a signed form.
-- [ ] Daily drift backstop: scheduled `plan --detailed-exitcode`; on exit 2 open
+- [x] Daily drift backstop: scheduled `plan --detailed-exitcode`; on exit 2 open
       or update a single drift issue and alert per Open Question 9; on exit 0
       close the issue.
-- [ ] Backend profiles per Open Question 6: endpoint, path style, and credential
+- [x] Backend profiles per Open Question 6: endpoint, path style, and credential
       source as inputs.
-- [ ] CI in this repo that runs the plan, apply, attest, and backstop steps
+- [x] CI in this repo that runs the plan, apply, attest, and backstop steps
       against LocalStack, as DESIGN-0003's testing strategy calls for.
-- [ ] A drift test: mutate the LocalStack bucket out of band and assert the
+- [x] A drift test: mutate the LocalStack bucket out of band and assert the
       backstop reports exit 2 and renders the drift.
 
 <!--docz:tasks:end-->
@@ -471,9 +471,9 @@ infrastructure and are `deferred - human required`.
       tampered-artifact negative test.
 - [x] Plan JSON validated against the published schema.
 - [x] Golden-file tests for the Markdown renderer.
-- [ ] Reference pipeline run end to end against LocalStack in CI, including the
+- [x] Reference pipeline run end to end against LocalStack in CI, including the
       concurrency and out-of-band drift cases.
-- [ ] Attestation round trip: every CI apply's `_meta/` object verifies with
+- [x] Attestation round trip: every CI apply's `_meta/` object verifies with
       `cosign`.
 - [ ] Renovate fixture dry runs for inflow and outflow.
 - [ ] Verifier unit and integration tests with recorded events (Phase 5).
