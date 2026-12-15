@@ -1,0 +1,73 @@
+---
+# yaml-language-server: $schema=https://www.schemastore.org/github-workflow.json
+# Apply on merge: the reviewed and merged manifest is the approval. Publishes
+# under the publisher identity and leaves a signed run record in _meta/runs/.
+name: sluice apply
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - approved-providers/**
+      - keys/**
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+  id-token: write  # publisher role through OIDC, and keyless cosign signing
+
+# One group for every job that reads the mirror on main and acts on it:
+# apply and the drift backstop. Runs queue; nothing in progress is
+# cancelled. GitHub keeps one running and one pending run per group, so a
+# third merge in quick succession replaces the pending one; the run that
+# does go ahead applies the newest manifest, which includes it.
+concurrency:
+  group: sluice-mirror
+  cancel-in-progress: false
+
+env:
+  SLUICE_VERSION: 0.3.0
+  SLUICE_S3_ENDPOINT: ${{ vars.SLUICE_S3_ENDPOINT }}
+  SLUICE_S3_PATH_STYLE: ${{ vars.SLUICE_S3_PATH_STYLE }}
+
+jobs:
+  apply:
+    name: Apply
+    runs-on: ${{ fromJSON(vars.SLUICE_RUNS_ON || '["self-hosted", "vpc"]') }}
+    timeout-minutes: 60
+    # Required reviewers stay off (the PR review was the approval); the
+    # environment gives a deployment log of every apply.
+    environment: mirror-publish
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Publisher credentials (AWS OIDC)
+        if: vars.SLUICE_AUTH != 'static-keys'
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.SLUICE_PUBLISHER_ROLE_ARN }}
+          aws-region: ${{ vars.SLUICE_AWS_REGION || 'us-east-1' }}
+
+      - name: Publisher credentials (static keys)
+        if: vars.SLUICE_AUTH == 'static-keys'
+        run: |
+          {
+            echo "AWS_ACCESS_KEY_ID=${PUBLISHER_KEY_ID}"
+            echo "AWS_SECRET_ACCESS_KEY=${PUBLISHER_SECRET}"
+            echo "AWS_REGION=${AWS_REGION_INPUT}"
+          } >>"$GITHUB_ENV"
+        env:
+          PUBLISHER_KEY_ID: ${{ secrets.SLUICE_PUBLISHER_ACCESS_KEY_ID }}
+          PUBLISHER_SECRET: ${{ secrets.SLUICE_PUBLISHER_SECRET_ACCESS_KEY }}
+          AWS_REGION_INPUT: ${{ vars.SLUICE_AWS_REGION || 'us-east-1' }}
+
+      - uses: donaldgifford/sluice/actions/setup@v0.3.0
+        with:
+          version: ${{ env.SLUICE_VERSION }}
+
+      - name: Apply
+        run: scripts/sluice-apply.sh
+        env:
+          # Empty signs keyless through this workflow's OIDC identity.
+          COSIGN_KEY: ${{ vars.SLUICE_COSIGN_KEY }}
+          ALLOW_UNVERSIONED: ${{ vars.SLUICE_ALLOW_UNVERSIONED || 'false' }}

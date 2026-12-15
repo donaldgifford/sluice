@@ -1,0 +1,67 @@
+---
+# yaml-language-server: $schema=https://www.schemastore.org/github-workflow.json
+# Plan on pull request: validate, plan with read-only credentials, and keep
+# one sticky comment with the diff. Exit 2 (changes present) passes.
+name: sluice plan
+
+on:
+  pull_request:
+    paths:
+      - approved-providers/**
+      - keys/**
+      - .github/workflows/sluice-*.yml
+
+permissions:
+  contents: read
+  pull-requests: write  # the sticky plan comment
+  id-token: write  # assume the planner role through OIDC
+
+# PR plans only read the mirror, so the newest push wins. Apply and the
+# drift backstop share the separate sluice-mirror group.
+concurrency:
+  group: sluice-plan-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+env:
+  SLUICE_VERSION: 0.3.0
+  # Backend profile (see README "Backend profiles"). Empty means AWS S3.
+  SLUICE_S3_ENDPOINT: ${{ vars.SLUICE_S3_ENDPOINT }}
+  SLUICE_S3_PATH_STYLE: ${{ vars.SLUICE_S3_PATH_STYLE }}
+
+jobs:
+  plan:
+    name: Plan
+    # A runner that can reach the bucket; the default is the self-hosted
+    # VPC pool. Set SLUICE_RUNS_ON to a JSON label list to change it.
+    runs-on: ${{ fromJSON(vars.SLUICE_RUNS_ON || '["self-hosted", "vpc"]') }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Planner credentials (AWS OIDC)
+        if: vars.SLUICE_AUTH != 'static-keys'
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.SLUICE_PLANNER_ROLE_ARN }}
+          aws-region: ${{ vars.SLUICE_AWS_REGION || 'us-east-1' }}
+
+      - name: Planner credentials (static keys)
+        if: vars.SLUICE_AUTH == 'static-keys'
+        run: |
+          {
+            echo "AWS_ACCESS_KEY_ID=${PLANNER_KEY_ID}"
+            echo "AWS_SECRET_ACCESS_KEY=${PLANNER_SECRET}"
+            echo "AWS_REGION=${AWS_REGION_INPUT}"
+          } >>"$GITHUB_ENV"
+        env:
+          PLANNER_KEY_ID: ${{ secrets.SLUICE_PLANNER_ACCESS_KEY_ID }}
+          PLANNER_SECRET: ${{ secrets.SLUICE_PLANNER_SECRET_ACCESS_KEY }}
+          AWS_REGION_INPUT: ${{ vars.SLUICE_AWS_REGION || 'us-east-1' }}
+
+      - uses: donaldgifford/sluice/actions/setup@v0.3.0
+        with:
+          version: ${{ env.SLUICE_VERSION }}
+
+      - uses: donaldgifford/sluice/actions/plan-comment@v0.3.0
+        with:
+          config-dir: approved-providers
