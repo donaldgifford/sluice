@@ -161,7 +161,7 @@ by line, against `ci.yml`, `release.yml`, and `.goreleaser.yml`:
       file's GPG signature, add it to `PATH`.
 - [x] Have the setup action ensure `cosign` at or above the version `apply`
       preflights (2.4), failing early with a clear message otherwise.
-- [ ] Add a CI job that exercises the setup action against the latest published
+- [x] Add a CI job that exercises the setup action against the latest published
       release on Linux and macOS runners, amd64 and arm64 where available.
 - [ ] Document the manual equivalent (download, verify, install) for non-Actions
       CI.
@@ -459,7 +459,7 @@ infrastructure and are `deferred - human required`.
 
 ## Testing Plan
 
-- [ ] Setup action exercised in CI against a real release, including a
+- [x] Setup action exercised in CI against a real release, including a
       tampered-artifact negative test.
 - [ ] Plan JSON validated against the published schema.
 - [ ] Golden-file tests for the Markdown renderer.

@@ -159,6 +159,74 @@ jobs:
         env:
           TF: ${{ matrix.tool }}
 
+  setup-action:
+    name: Setup action (${{ matrix.runner }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, macos-15-intel]
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Resolve the latest published release
+        id: latest
+        run: echo "version=$(gh release view --json tagName -q .tagName)" >>"$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - name: Install sluice with the setup action
+        id: setup
+        uses: ./actions/setup
+        with:
+          version: ${{ steps.latest.outputs.version }}
+
+      - name: The installed binaries run from PATH
+        run: |
+          sluice --version
+          cosign version
+          test "$(command -v sluice)" = "${{ steps.setup.outputs.sluice-path }}"
+
+  setup-action-tampered:
+    name: Setup action rejects tampered releases
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        tamper: [archive, checksums]
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Copy the latest release and tamper with it
+        id: fixture
+        run: |
+          tag="$(gh release view --json tagName -q .tagName)"
+          version="${tag#v}"
+          dir="${RUNNER_TEMP}/release"
+          gh release download "${tag}" -D "${dir}" \
+            -p checksums.txt -p checksums.txt.sig -p "sluice_${version}_linux_amd64.tar.gz"
+          case "${{ matrix.tamper }}" in
+            archive) printf 'x' >>"${dir}/sluice_${version}_linux_amd64.tar.gz" ;;
+            checksums) echo "# tampered" >>"${dir}/checksums.txt" ;;
+          esac
+          echo "version=${version}" >>"$GITHUB_OUTPUT"
+          echo "url=file://${dir}" >>"$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - name: Run the setup action against the tampered copy
+        id: setup
+        continue-on-error: true
+        uses: ./actions/setup
+        with:
+          version: ${{ steps.fixture.outputs.version }}
+          release-url: ${{ steps.fixture.outputs.url }}
+
+      - name: The action failed and installed nothing
+        run: |
+          test "${{ steps.setup.outcome }}" = failure
+          ! command -v sluice
+
   security:
     name: Security Scan
     runs-on: ubuntu-latest
