@@ -16,6 +16,8 @@ approved-providers/     the manifest: mirror block plus one file per namespace
   mirror.hcl
   hashicorp.hcl         includes the permanent canary, hashicorp/null
 keys/hashicorp.asc      HashiCorp's current signing key (see mirror.hcl)
+renovate/               Renovate configs: inflow for this repo, outflow for
+                        consumer repos (see renovate/README.md)
 scripts/
   sluice-apply.sh       apply with retry, conflict re-plan, and run attestation
   sluice-drift.sh       the daily backstop: plan, then open, update, or close
@@ -28,7 +30,8 @@ scripts/
 
 ## How a version gets in
 
-1. Someone (or Renovate) opens a PR adding a version to `approved-providers/`.
+1. Someone (or Renovate, with [`renovate/governance.json`](renovate/README.md))
+   opens a PR adding a version to `approved-providers/`.
 2. `sluice-plan` validates and plans it with read-only credentials and comments
    the diff. Exit 2, changes present, is a passing check.
 3. Review and merge: the merge is the approval.

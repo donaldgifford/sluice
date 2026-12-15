@@ -1,0 +1,37 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "Inflow: propose each new upstream provider version as an addition to the sluice manifest's versions allowlist.",
+  "extends": ["config:recommended"],
+  "enabledManagers": ["custom.regex"],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "sluice manifest: one dependency per provider block, keyed on the block label <hostname>/<namespace>/<type>, tracking the last entry of versions = [...].",
+      "managerFilePatterns": ["/(^|/)approved-providers/[^/]+\\.hcl$/"],
+      "matchStringsStrategy": "recursive",
+      "matchStrings": [
+        "provider\\s+\"[^\"]+\"\\s*\\{[^}]*\\}",
+        "provider\\s+\"(?<registryUrl>[^/\"]+)/(?<packageName>[^/\"]+/[^/\"]+)\"[\\s\\S]*",
+        "\"(?<currentValue>[^\"\\s,]+)\"\\s*,?\\s*\\]"
+      ],
+      "datasourceTemplate": "terraform-provider",
+      "depNameTemplate": "{{{registryUrl}}}/{{{packageName}}}",
+      "registryUrlTemplate": "https://{{{registryUrl}}}",
+      "versioningTemplate": "hashicorp",
+      "autoReplaceStringTemplate": "\"{{{currentValue}}}\", \"{{{newValue}}}\"]"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "One PR per provider version: each one is a separate approval, and the plan comment shows exactly what it publishes.",
+      "matchManagers": ["custom.regex"],
+      "separateMajorMinor": true,
+      "separateMultipleMajor": true,
+      "separateMinorPatch": true,
+      "commitMessageTopic": "{{{depName}}}",
+      "commitMessageAction": "Approve",
+      "commitMessageExtra": "{{{newValue}}}",
+      "labels": ["provider-approval"]
+    }
+  ]
+}

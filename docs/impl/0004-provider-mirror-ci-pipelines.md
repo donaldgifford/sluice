@@ -319,26 +319,34 @@ Automate both directions of the version flow so humans only review PRs.
 
 #### Tasks
 
-- [ ] Inflow: a custom regex manager over the manifest's `versions = [...]`
+- [x] Inflow: a custom regex manager over the manifest's `versions = [...]`
       lists using the `terraform-provider` datasource, deriving the provider
       address from the block label.
-- [ ] Handle non-default registries (for example `registry.opentofu.org`
+- [x] Handle non-default registries (for example `registry.opentofu.org`
       addresses) with the right `registryUrl`.
-- [ ] Decide how a new upstream version is proposed: appended to the list, never
+- [x] Decide how a new upstream version is proposed: appended to the list, never
       replacing an entry, since the list is an allowlist and not a pin.
-- [ ] Outflow: a `customDatasource` per mirror pointed at each provider's
+- [x] Outflow: a `customDatasource` per mirror pointed at each provider's
       `index.json`, with a jsonata transform turning the keys of `.versions`
       into releases.
-- [ ] Outflow package rule that redirects `terraform-provider` lookups in
+- [x] Outflow package rule that redirects `terraform-provider` lookups in
       consumer repos to the mirror datasource, so PRs can only reference
       mirrored versions.
 - [ ] Publish the inflow and outflow presets in `donaldgifford/renovate-config`.
-- [ ] Add a standard, self-contained Renovate example under
+      **Deferred - human required:** a change to another repository. The presets
+      are `examples/governance/renovate/governance.json` and `consumer.json`
+      with the mirror URL parameterized.
+- [x] Add a standard, self-contained Renovate example under
       `examples/governance/renovate/`, based on our config but with no
       dependency on the org presets, so other users can copy it as is.
 - [ ] Fixture tests: a sample manifest and a canned `index.json`, validated with
-      `renovate-config-validator` and a local dry run.
-- [ ] Document reachability: the outflow datasource needs to read the mirror, so
+      `renovate-config-validator` and a local dry run. **Blocked:** the fixtures
+      and the commands are in `examples/governance/renovate/`, but Renovate is
+      not installable here yet (`mise`'s npm supply-chain policy rejects one of
+      its transitive packages for missing provenance). The inflow regexes are
+      checked against the fixture manifest; the configs themselves have not been
+      run.
+- [x] Document reachability: the outflow datasource needs to read the mirror, so
       hosted Renovate cannot reach a VPC-only bucket.
 
 <!--docz:tasks:end-->
