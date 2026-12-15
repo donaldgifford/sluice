@@ -123,11 +123,26 @@ is gated on INV-0001 and can run after Phase 6 has started.
 Make a released `sluice` trivially and verifiably installable in someone else's
 workflow. Everything later depends on this.
 
+**Pipeline audit (2026-12-15).** DESIGN-0003's "CLI repository pipeline", line
+by line, against `ci.yml`, `release.yml`, and `.goreleaser.yml`:
+
+| DESIGN-0003 line                                   | Status  | What exists                                                                                                                              |
+| -------------------------------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| PR/main: `go test ./...` with `-race`              | Done    | `ci.yml` job `test-go`: `just test-coverage` (race) plus the per-package coverage gate.                                                  |
+| PR/main: LocalStack service for integration tests  | Done    | `ci.yml` job `integration`: LocalStack 4.4 service, `just test-integration`.                                                             |
+| PR/main: lint per the Go standards                 | Done    | `ci.yml` job `lint` (golangci-lint v2.11.4); `terraform-examples` adds fmt and validate for the examples.                                |
+| PR/main: e2e, apply to LocalStack then `init`      | Done    | `ci.yml` job `e2e`, Terraform and OpenTofu, including a yank leg; the bucket comes from the mirror-bucket example.                       |
+| Release (tag): goreleaser builds platform binaries | Changed | Releases run on merge to `main`: `pr-semver-bump` tags from the PR label, then goreleaser builds linux and darwin on amd64 and arm64.    |
+| Release: archives, checksums, signatures           | Changed | `.tar.gz` archives, `checksums.txt` GPG-signed as `checksums.txt.sig`, and a syft SPDX SBOM per archive. Not in the design; added.       |
+| Release: a container image                         | Dropped | Archives only (Open Question 2). Workflows install through the setup action, which pins a version and verifies it.                       |
+| Release: image pinned by digest in workflows       | Dropped | Replaced by the setup action's pinned `version` input and checksum and signature verification.                                           |
+| Distribution: the internal tool registry channel   | Changed | GitHub Releases is the documented channel (setup action in CI, mise `github:` on machines); also in our internal registry, unpublicized. |
+
 <!--docz:tasks:start-->
 
 #### Tasks
 
-- [ ] Audit `ci.yml` and `release.yml` against DESIGN-0003's "CLI repository
+- [x] Audit `ci.yml` and `release.yml` against DESIGN-0003's "CLI repository
       pipeline" and record each line as done, changed, or dropped.
 - [ ] Amend DESIGN-0003: releases are archives only, with no container image.
 - [ ] Document GitHub Releases as the public install path in the README: the
