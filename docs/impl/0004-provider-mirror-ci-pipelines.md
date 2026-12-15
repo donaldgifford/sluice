@@ -149,6 +149,12 @@ by line, against `ci.yml`, `release.yml`, and `.goreleaser.yml`:
       setup action in CI and mise's `github:` backend on developer machines.
 - [ ] Add `sluice` to our internal tool registry as well. This is for our own
       use only: the repo is public, so the public docs do not point at it.
+      `deferred - human required`: the entry lands in another repository
+      (`donaldgifford/Aqua-Registry`, private, or
+      `donaldgifford/forge-registry`, public), not this branch. The package is
+      the GitHub release: archives `sluice_{{version}}_{{os}}_{{arch}}.tar.gz`,
+      `checksums.txt`, and `checksums.txt.sig` from
+      `actions/setup/release-signing-key.asc`.
 - [ ] Create `actions/setup/action.yml`: inputs `version` (required, no
       `latest`) and `cosign-version`; download the release archive for the
       runner's OS/arch, verify it against the release checksums and the checksum
