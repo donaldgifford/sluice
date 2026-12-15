@@ -155,11 +155,11 @@ by line, against `ci.yml`, `release.yml`, and `.goreleaser.yml`:
       the GitHub release: archives `sluice_{{version}}_{{os}}_{{arch}}.tar.gz`,
       `checksums.txt`, and `checksums.txt.sig` from
       `actions/setup/release-signing-key.asc`.
-- [ ] Create `actions/setup/action.yml`: inputs `version` (required, no
+- [x] Create `actions/setup/action.yml`: inputs `version` (required, no
       `latest`) and `cosign-version`; download the release archive for the
       runner's OS/arch, verify it against the release checksums and the checksum
       file's GPG signature, add it to `PATH`.
-- [ ] Have the setup action ensure `cosign` at or above the version `apply`
+- [x] Have the setup action ensure `cosign` at or above the version `apply`
       preflights (2.4), failing early with a clear message otherwise.
 - [ ] Add a CI job that exercises the setup action against the latest published
       release on Linux and macOS runners, amd64 and arm64 where available.

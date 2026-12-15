@@ -159,10 +159,10 @@ lint-md:
 lint-actions:
     @actionlint
 
-# Lint the shell scripts in scripts/
+# Lint the shell scripts in scripts/ and actions/
 [group('lint')]
 lint-shell:
-    @shellcheck scripts/*.sh
+    @shellcheck scripts/*.sh actions/*/*.sh
 
 # ─── Terraform examples ─────────────────────────────────────────────
 # TF selects the binary: `TF=tofu just tf-test` runs the same suites
