@@ -26,6 +26,7 @@ this project adheres to [Semantic Versioning](https://semver.org/).
 - List actions/ and examples/ in the layout
 - Close out Phase 3 of IMPL-0004
 - Close out Phase 4 of IMPL-0004 and defer Phases 5 and 6
+- Record a green just ci for IMPL-0004
 
 ### Testing
 
