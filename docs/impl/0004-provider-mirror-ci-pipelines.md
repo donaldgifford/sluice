@@ -163,7 +163,7 @@ by line, against `ci.yml`, `release.yml`, and `.goreleaser.yml`:
       preflights (2.4), failing early with a clear message otherwise.
 - [x] Add a CI job that exercises the setup action against the latest published
       release on Linux and macOS runners, amd64 and arm64 where available.
-- [ ] Document the manual equivalent (download, verify, install) for non-Actions
+- [x] Document the manual equivalent (download, verify, install) for non-Actions
       CI.
 
 <!--docz:tasks:end-->
