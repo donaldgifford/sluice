@@ -17,7 +17,7 @@ func writeOutput(cmd *cobra.Command, data []byte, path string) error {
 		_, err := cmd.OutOrStdout().Write(data)
 		return err
 	}
-	if err := os.WriteFile(path, data, 0o644); err != nil {
+	if err := os.WriteFile(path, data, 0o644); err != nil { //nolint:gosec // G703: path is the operator's own --out flag
 		return fmt.Errorf("writing %s: %w", path, err)
 	}
 	return nil

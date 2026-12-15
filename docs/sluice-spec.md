@@ -189,6 +189,7 @@ sluice apply     [--config-dir DIR | --config-file FILE] [--auto-approve] [--jso
                  [--cosign-key REF] [--authorizing-commit SHA] [--allow-unversioned-backend] [--s3-endpoint URL] [--s3-path-style]
 sluice export    [--config-dir DIR | --config-file FILE] [--out FILE] [--s3-endpoint URL] [--s3-path-style]
 sluice bootstrap PATH... [--out FILE]
+sluice render-plan [FILE] [--title TEXT] [--max-bytes N] [--out FILE]
 ```
 
 Backend selection (DESIGN-0005): explicit flags beat `SLUICE_S3_ENDPOINT` /
@@ -362,6 +363,19 @@ seed HCL covering every provider/version currently in use, grouped by namespace,
 sorted, deduplicated. Output goes to stdout or `--out`. Constraint info in lock
 files is ignored — lock files record exact versions, which is exactly what
 sluice wants.
+
+### `render-plan`
+
+Reads a `plan --json` document from FILE, or stdin when FILE is omitted or `-`,
+and writes GitHub-flavored Markdown: a heading (`--title`), the human plan's
+summary line, then one table per provider with `add`, `remove (yank)`, and
+`platform add` rows. An empty plan renders
+`No changes. Mirror matches the manifest.` The JSON is decoded strictly against
+the [plan schema](schemas/plan.schema.json): unknown fields are an error. Output
+over `--max-bytes` (default 60000, under GitHub's 65,536-character comment
+limit) drops whole providers from the end and closes with a note counting what
+was left out; the summary line always counts the full plan. No manifest, no
+bucket, no network.
 
 ---
 

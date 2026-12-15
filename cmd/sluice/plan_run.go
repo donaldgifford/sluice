@@ -149,14 +149,6 @@ func renderPlan(p *mirror.Plan, actual mirror.State) string {
 		lines = append(lines, byProvider[provider]...)
 		lines = append(lines, "")
 	}
-	lines = append(lines, fmt.Sprintf("Plan: %d to add, %d to remove, %d platform %s.",
-		len(p.Add), len(p.Remove), len(p.AddPlatform), plural(len(p.AddPlatform), "change", "changes")))
+	lines = append(lines, p.Summary())
 	return strings.Join(lines, "\n") + "\n"
-}
-
-func plural(n int, one, many string) string {
-	if n == 1 {
-		return one
-	}
-	return many
 }

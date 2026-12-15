@@ -196,7 +196,7 @@ rely on it.
 - [x] Publish the `plan --json` schema as `docs/schemas/plan.schema.json` (the
       `add` / `remove` / `add_platform` shape in `docs/sluice-spec.md`) and add
       a test that validates real plan output against it.
-- [ ] Implement the Markdown renderer per Open Question 4: one table per
+- [x] Implement the Markdown renderer per Open Question 4: one table per
       provider, add / remove (yank) / platform-add rows, a summary line matching
       the human plan output, and a distinct "no changes" body.
 - [ ] Golden-file tests for the renderer: empty plan, adds only, yank only,
