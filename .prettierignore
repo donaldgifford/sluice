@@ -12,3 +12,6 @@ build/
 
 # Provider packages terraform/tofu init unpacks under examples/ (gitignored)
 .terraform/
+
+# Golden files: test fixtures compared byte for byte, not prose
+**/testdata/

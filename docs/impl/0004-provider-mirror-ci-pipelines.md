@@ -199,7 +199,7 @@ rely on it.
 - [x] Implement the Markdown renderer per Open Question 4: one table per
       provider, add / remove (yank) / platform-add rows, a summary line matching
       the human plan output, and a distinct "no changes" body.
-- [ ] Golden-file tests for the renderer: empty plan, adds only, yank only,
+- [x] Golden-file tests for the renderer: empty plan, adds only, yank only,
       platform add, multiple registries, and a large plan that must truncate
       below GitHub's comment size limit.
 - [ ] Create `actions/plan-comment/action.yml`: run `validate`, then
@@ -462,7 +462,7 @@ infrastructure and are `deferred - human required`.
 - [x] Setup action exercised in CI against a real release, including a
       tampered-artifact negative test.
 - [x] Plan JSON validated against the published schema.
-- [ ] Golden-file tests for the Markdown renderer.
+- [x] Golden-file tests for the Markdown renderer.
 - [ ] Reference pipeline run end to end against LocalStack in CI, including the
       concurrency and out-of-band drift cases.
 - [ ] Attestation round trip: every CI apply's `_meta/` object verifies with
