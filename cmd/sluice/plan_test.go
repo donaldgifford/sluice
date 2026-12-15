@@ -229,6 +229,9 @@ func TestRunPlanVerbosePrintsBackendMode(t *testing.T) {
 
 	b := driftedBucket()
 	b.writable = true // probe scratch keys only; asserted below
+	b.objects["_quarantine/"+awsSrc+"/6.0.0.quarantine.json"] = []byte(`{}`)
+	// A reserved key shaped like an index is never provider state.
+	b.objects["_meta/a/b/index.json"] = []byte(`{"versions":{"1.0.0":{}}}`)
 	var out bytes.Buffer
 	err := runPlan(context.Background(), loadPlanManifest(t), b,
 		planOpts{verbose: true}, &out)
@@ -237,6 +240,12 @@ func TestRunPlanVerbosePrintsBackendMode(t *testing.T) {
 	}
 	if !strings.Contains(out.String(), "Backend mode: full\n") {
 		t.Errorf("output = %q, want backend mode line", out.String())
+	}
+	if !strings.Contains(out.String(), "Quarantined versions:\n  "+awsSrc+" 6.0.0\n") {
+		t.Errorf("output = %q, want quarantined 6.0.0 listed", out.String())
+	}
+	if strings.Contains(out.String(), "_meta/") {
+		t.Errorf("output = %q, reserved key planned as a provider", out.String())
 	}
 	// Verbose probes, but mirror state is untouched.
 	for _, op := range b.ops {

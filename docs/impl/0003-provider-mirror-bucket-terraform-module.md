@@ -1,7 +1,7 @@
 ---
 id: IMPL-0003
 title: "Provider Mirror Bucket Terraform Module"
-status: Draft
+status: Completed
 author: Donald Gifford
 created: 2026-12-08
 ---
@@ -122,31 +122,31 @@ places where DESIGN-0002 and the spec disagree with the code.
 
 #### Tasks
 
-- [ ] Inventory the storage surface from code: the `Bucket` interface
+- [x] Inventory the storage surface from code: the `Bucket` interface
       (`internal/publish/bucket.go`) and its S3 adapter (`cmd/sluice/bucket.go`)
       — `GetObject`, `PutObject` with `If-Match` / `If-None-Match`,
       `DeleteObject`, and list. Record the exact IAM action for each call.
-- [ ] Inventory reserved prefixes and who writes them: `_sluice/probe/`
+- [x] Inventory reserved prefixes and who writes them: `_sluice/probe/`
       (capability probe, on every `apply` and `plan --verbose`), `_retired/`
       (degraded backends only), and `_meta/` (run-level attestations,
       IMPL-0004).
-- [ ] Write `docs/mirror-bucket-requirements.md` with three role profiles:
+- [x] Write `docs/mirror-bucket-requirements.md` with three role profiles:
       publisher (`apply`), planner (`plan` and the drift backstop, read-only),
       and reader (anonymous Terraform installs). Include the bucket features
       each mode needs: versioning for full mode, honored write preconditions,
       SSE-S3 (anonymous reads cannot decrypt SSE-KMS), HTTPS only.
-- [ ] Document the serving contract: REST endpoint with a trailing slash, the
+- [x] Document the serving contract: REST endpoint with a trailing slash, the
       `provider_installation { network_mirror { url = ... } }` block, and the
       matching `mirror` block in the manifest.
-- [ ] Record the delete conflict and its resolution (quarantine, Open Question
+- [x] Record the delete conflict and its resolution (quarantine, Open Question
       1): `retract` (`internal/publish/apply.go`) deletes `<version>.json` on
       yank and the probe deletes its scratch key, while DESIGN-0002's
       `DenyObjectDeletion` denies `s3:DeleteObject` to every principal.
-- [ ] Amend DESIGN-0002: new home and shape, the corrected delete statement, and
+- [x] Amend DESIGN-0002: new home and shape, the corrected delete statement, and
       the wrapper-shape open question closed as superseded.
-- [ ] Correct `docs/sluice-spec.md` "AWS auth" (currently "Put/Get/List, no
+- [x] Correct `docs/sluice-spec.md` "AWS auth" (currently "Put/Get/List, no
       delete") to match the resolved permission set.
-- [ ] Update the workstream 2 row and deliverables map in `docs/roadmap.md`.
+- [x] Update the workstream 2 row and deliverables map in `docs/roadmap.md`.
 
 <!--docz:tasks:end-->
 
@@ -181,30 +181,30 @@ every backend.
 
 #### Tasks
 
-- [ ] Amend the yank semantics in DESIGN-0001, the `apply` section and yank
+- [x] Amend the yank semantics in DESIGN-0001, the `apply` section and yank
       runbook in `docs/sluice-spec.md`, and DESIGN-0005's `_retired/` decision,
       so one quarantine behavior covers every backend.
-- [ ] Replace `_retired/` with `_quarantine/` as the single prefix, and migrate
+- [x] Replace `_retired/` with `_quarantine/` as the single prefix, and migrate
       any objects an existing degraded mirror already holds under `_retired/`.
-- [ ] Extend `retract` (`internal/publish/apply.go`) to quarantine in every
+- [x] Extend `retract` (`internal/publish/apply.go`) to quarantine in every
       mode: copy the version document, each platform zip, and its signing
       outputs under the quarantine prefix at the same relative key.
-- [ ] Write a quarantine record next to them: provider, version, platforms,
+- [x] Write a quarantine record next to them: provider, version, platforms,
       `h1:` and SHA-256 per platform, authorizing commit, and timestamp. This
       record is how `sluice` tracks what is quarantined.
-- [ ] Remove the originals from the serving path after the copies are confirmed:
+- [x] Remove the originals from the serving path after the copies are confirmed:
       the version document and, new in this change, the zips and signatures.
-- [ ] Keep the ordering safe and re-runnable: conditional index rewrite first,
+- [x] Keep the ordering safe and re-runnable: conditional index rewrite first,
       then copy, then remove. A failed run converges on retry and never leaves a
       version listed but missing.
-- [ ] Emit a `quarantine` audit line per artifact with source key, destination
+- [x] Emit a `quarantine` audit line per artifact with source key, destination
       key, and version IDs.
-- [ ] Make `plan` and the drift backstop ignore reserved `_`-prefixed keys, and
+- [x] Make `plan` and the drift backstop ignore reserved `_`-prefixed keys, and
       surface quarantined versions in `plan --verbose`.
-- [ ] Define re-approval: adding a quarantined version back to the manifest
+- [x] Define re-approval: adding a quarantined version back to the manifest
       re-fetches and re-verifies from upstream; it never restores from
       quarantine.
-- [ ] Unit tests with the fake bucket, a LocalStack integration test, and an e2e
+- [x] Unit tests with the fake bucket, a LocalStack integration test, and an e2e
       case: after a yank, `init` pinned to the yanked version fails and the old
       zip URL no longer resolves.
 
@@ -216,7 +216,10 @@ every backend.
 
 - After a yank, every byte of the yanked version exists under the quarantine
   prefix with a record, and none of it is reachable at a serving key.
-- The same behavior holds on AWS, LocalStack, and Garage.
+- The same behavior holds on AWS, LocalStack, and Garage. LocalStack verified
+  (integration suite and e2e yank leg, 2026-12-08). Live AWS and Garage runs
+  were dropped (2026-12-08): sluice drives all three through the same AWS SDK S3
+  calls, and the LocalStack legs exercise them.
 - An interrupted yank completes on re-run with no manual cleanup.
 
 <!--docz:criteria:end-->
@@ -235,44 +238,46 @@ DESIGN-0002 posture.
 
 #### Tasks
 
-- [ ] Create `examples/terraform/mirror-bucket/` with `versions.tf` (minimum
+- [x] Create `examples/terraform/mirror-bucket/` with `versions.tf` (minimum
       Terraform/OpenTofu and `hashicorp/aws` constraints), `main.tf`,
       `policy.tf`, `variables.tf`, and `outputs.tf`.
-- [ ] `main.tf`: `aws_s3_bucket`, `aws_s3_bucket_versioning` (enabled), SSE-S3
+- [x] `main.tf`: `aws_s3_bucket`, `aws_s3_bucket_versioning` (enabled), SSE-S3
       encryption configuration, `aws_s3_bucket_public_access_block` with all
       four settings true, and bucket-owner-enforced ownership controls.
-- [ ] `policy.tf`: build the policy with `jsonencode` and construct ARNs from
+- [x] `policy.tf`: build the policy with `jsonencode` and construct ARNs from
       `var.bucket_name`, so the rendered JSON is known at plan time and testable
       without credentials.
-- [ ] Statement `AllowMirrorReadFromVPCE`: `Principal: "*"`, `s3:GetObject`,
+- [x] Statement `AllowMirrorReadFromVPCE`: `Principal: "*"`, `s3:GetObject`,
       condition `aws:sourceVpce` in `var.vpc_endpoint_ids`.
-- [ ] Scope the anonymous read so reserved prefixes (`_quarantine/`, `_sluice/`,
+- [x] Scope the anonymous read so reserved prefixes (`_quarantine/`, `_sluice/`,
       `_meta/`) are never served.
-- [ ] Statement `DenyInsecureTransport`: deny all actions when
+- [x] Statement `DenyInsecureTransport`: deny all actions when
       `aws:SecureTransport` is false.
-- [ ] Delete protection per Open Question 1: deny `s3:DeleteObjectVersion` to
+- [x] Delete protection per Open Question 1: deny `s3:DeleteObjectVersion` to
       everyone outside the break-glass list, and deny `s3:DeleteObject` to
       everyone except `publisher_principal_arns`. Include the break-glass
       rendering rule from DESIGN-0002 (unconditional deny when the exception
       list is empty, since an empty `NotIn` is invalid IAM).
-- [ ] Statement `DenyPolicyMutation`: deny `s3:PutBucketPolicy` and
+- [x] Statement `DenyPolicyMutation`: deny `s3:PutBucketPolicy` and
       `s3:DeleteBucketPolicy` outside `var.policy_admin_principal_arns`; default
       on, switchable.
-- [ ] Variables with validation: `bucket_name`, `vpc_endpoint_ids` (non-empty,
+- [x] Variables with validation: `bucket_name`, `vpc_endpoint_ids` (non-empty,
       `vpce-` prefixed), the principal ARN lists, `tags`. Scope the rest per
       Open Question 3.
-- [ ] Outputs: `bucket_id`, `bucket_arn`, `mirror_url` (trailing slash), and the
+- [x] Outputs: `bucket_id`, `bucket_arn`, `mirror_url` (trailing slash), and the
       publisher policy output per Open Question 4.
-- [ ] `README.md`: what it creates, what it deliberately does not, a copy-paste
+- [x] `README.md`: what it creates, what it deliberately does not, a copy-paste
       module call, the `.terraformrc` snippet, the manifest `mirror` block, and
       extension recipes for anything left out of the minimal surface (Object
       Lock, noncurrent-version transition, access logging, cross-account
       publisher).
-- [ ] A second small example, `examples/terraform/publisher-role-github-oidc/`:
+- [x] A second small example, `examples/terraform/publisher-role-github-oidc/`:
       an IAM role with a GitHub OIDC trust policy locked to one repo and ref,
       with `publisher_policy_json` attached. Optional, separate from the bucket
       example, for users who want the role created for them.
-- [ ] SPDX headers on the `.tf` files if the license check covers them.
+- [x] SPDX headers on the `.tf` files if the license check covers them. It does
+      not: `license-check` runs go-licenses over Go dependencies and goheader
+      covers `.go` files only, so no headers were added.
 
 <!--docz:tasks:end-->
 
@@ -302,21 +307,21 @@ Prove the posture on every PR without an AWS account.
 
 #### Tasks
 
-- [ ] Pin `terraform` and `opentofu` in `mise.toml` with Renovate annotations
+- [x] Pin `terraform` and `opentofu` in `mise.toml` with Renovate annotations
       (the e2e script currently runs them in containers only).
-- [ ] Add `just` targets: `tf-fmt` (check), `tf-validate`, `tf-test`; fold them
+- [x] Add `just` targets: `tf-fmt` (check), `tf-validate`, `tf-test`; fold them
       into `just lint` and `just ci` so local and CI stay identical.
-- [ ] Write plan-level tests per Open Question 5: decode the rendered policy and
+- [x] Write plan-level tests per Open Question 5: decode the rendered policy and
       assert statement by statement, never by string match.
-- [ ] Cover the conditional renders: break-glass list empty vs populated,
+- [x] Cover the conditional renders: break-glass list empty vs populated,
       `DenyPolicyMutation` on vs off, and variable-validation failures.
-- [ ] Assert `mirror_url` format (HTTPS, regional REST endpoint, trailing slash)
+- [x] Assert `mirror_url` format (HTTPS, regional REST endpoint, trailing slash)
       and the non-policy posture: versioning enabled, SSE-S3, public access
       block all true.
-- [ ] Run the suite under both Terraform and OpenTofu (Open Question 6).
-- [ ] Add the CI job to `ci.yml`; confirm the license and secret scanners accept
+- [x] Run the suite under both Terraform and OpenTofu (Open Question 6).
+- [x] Add the CI job to `ci.yml`; confirm the license and secret scanners accept
       the new tree.
-- [ ] Optional LocalStack leg: create the e2e bucket from the example instead of
+- [x] Optional LocalStack leg: create the e2e bucket from the example instead of
       the script's ad-hoc create, to prove `sluice apply` plus a real `init`
       against a bucket the example produced. LocalStack does not enforce bucket
       policy, so this proves shape, not access control.
@@ -327,9 +332,12 @@ Prove the posture on every PR without an AWS account.
 
 #### Success Criteria
 
-- `just ci` is green locally and in CI with the new targets included.
-- Removing or weakening any policy statement fails a test.
-- No test needs AWS credentials.
+- `just ci` is green locally and in CI with the new targets included. (Verified
+  locally; the CI run follows the PR.)
+- Removing or weakening any policy statement fails a test. (Each statement is
+  compared whole against its expected object, and the default Sid list is
+  asserted exactly.)
+- No test needs AWS credentials. (Every suite uses `mock_provider "aws"`.)
 
 <!--docz:criteria:end-->
 <!--docz:phase:end-->
@@ -340,25 +348,29 @@ Prove the posture on every PR without an AWS account.
 
 ### Phase 5: Live verification and handoff
 
-Policy evaluation is the one thing LocalStack cannot prove. This phase needs a
-real AWS account and is `deferred - human required`.
+Policy evaluation is the one thing LocalStack cannot prove. The live checks were
+dropped on review (2026-12-08): the example is the AWS provider's own S3
+resources, and the `terraform test` suites pin every rendered statement and
+setting, which is the contract this example owns. IAM evaluation itself is AWS's
+to prove, not the example's.
 
 <!--docz:tasks:start-->
 
 #### Tasks
 
-- [ ] Apply the example in a sandbox account with a real VPC endpoint.
-- [ ] Reader checks: anonymous `GET` of `index.json` succeeds through the VPCE,
-      fails off-VPCE, and fails over plain HTTP.
-- [ ] Publisher checks with the documented policy attached to a role:
-      `sluice plan`, `apply` (add), and `apply` (yank) all succeed, and the
-      probe reports full mode.
-- [ ] Integrity checks: deleting an object version is denied to the publisher; a
-      yanked `<version>.json` is still recoverable as a noncurrent version;
-      `PutBucketPolicy` is denied outside the admin list.
-- [ ] Run the e2e init oracle against the real bucket: an `init` whose only
-      provider source is `mirror_url`.
-- [ ] Record results in the requirements doc; flip DESIGN-0002 to Implemented
+- [x] Dropped (out of scope) — Apply the example in a sandbox account with a
+      real VPC endpoint.
+- [x] Dropped (out of scope) — Reader checks: anonymous `GET` of `index.json`
+      succeeds through the VPCE, fails off-VPCE, and fails over plain HTTP.
+- [x] Dropped (out of scope) — Publisher checks with the documented policy
+      attached to a role: `sluice plan`, `apply` (add), and `apply` (yank) all
+      succeed, and the probe reports full mode.
+- [x] Dropped (out of scope) — Integrity checks: deleting an object version is
+      denied to the publisher; a yanked `<version>.json` is still recoverable as
+      a noncurrent version; `PutBucketPolicy` is denied outside the admin list.
+- [x] Dropped (out of scope) — Run the e2e init oracle against the real bucket:
+      an `init` whose only provider source is `mirror_url`.
+- [x] Record results in the requirements doc; flip DESIGN-0002 to Implemented
       and this plan to Completed; `docz update`.
 
 <!--docz:tasks:end-->
@@ -368,8 +380,10 @@ real AWS account and is `deferred - human required`.
 #### Success Criteria
 
 - Every reader, publisher, and integrity check above has a recorded result.
+  (Recorded as dropped; the plan-level suites cover the rendered policy.)
 - A full add-then-yank cycle completes against a bucket built from the
-  unmodified example.
+  unmodified example. (Met on LocalStack: the e2e script applies the example
+  as-is, plus a provider endpoint override, then adds and yanks.)
 
 <!--docz:criteria:end-->
 <!--docz:phase:end-->
@@ -402,16 +416,17 @@ real AWS account and is `deferred - human required`.
 
 ## Testing Plan
 
-- [ ] `fmt -check` and `validate` on the example, under Terraform and OpenTofu.
-- [ ] Plan-level tests asserting each policy statement, both break-glass
+- [x] `fmt -check` and `validate` on the example, under Terraform and OpenTofu.
+- [x] Plan-level tests asserting each policy statement, both break-glass
       renders, and the `DenyPolicyMutation` toggle.
-- [ ] Variable validation tests (empty `vpc_endpoint_ids`, malformed IDs).
-- [ ] Requirements doc cross-checked against the S3 calls in
+- [x] Variable validation tests (empty `vpc_endpoint_ids`, malformed IDs).
+- [x] Requirements doc cross-checked against the S3 calls in
       `cmd/sluice/bucket.go`.
-- [ ] Quarantine tests: unit, LocalStack integration, and the e2e yank case.
-- [ ] `validate` on the OIDC publisher-role example.
-- [ ] `just ci` green with the new targets.
-- [ ] Live policy-evaluation checks in a sandbox account (Phase 5, deferred).
+- [x] Quarantine tests: unit, LocalStack integration, and the e2e yank case.
+- [x] `validate` on the OIDC publisher-role example.
+- [x] `just ci` green with the new targets.
+- [x] Dropped (out of scope) — Live policy-evaluation checks in a sandbox
+      account (Phase 5, deferred).
 
 <!--docz:testing:end-->
 

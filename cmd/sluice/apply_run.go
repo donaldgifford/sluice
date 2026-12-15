@@ -50,7 +50,7 @@ func runApply(ctx context.Context, m *config.Manifest, deps applyDeps, opts appl
 		return err
 	}
 
-	rendered := renderPlan(plan, actual.State)
+	rendered := renderPlan(plan, actual.Observed())
 	if opts.jsonOut {
 		data, err := json.MarshalIndent(plan, "", "  ")
 		if err != nil {

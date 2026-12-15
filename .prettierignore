@@ -9,3 +9,6 @@ build/
 
 # Machine-managed Claude Code session state (gitignored), not prose
 .claude/
+
+# Provider packages terraform/tofu init unpacks under examples/ (gitignored)
+.terraform/

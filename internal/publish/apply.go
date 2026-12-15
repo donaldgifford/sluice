@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"time"
 
 	"github.com/donaldgifford/sluice/internal/config"
 	"github.com/donaldgifford/sluice/internal/mirror"
@@ -33,20 +34,20 @@ var uploadSuffixes = []string{".sig", ".pem", ".intoto.jsonl"}
 // Applier executes a plan against the bucket. Construct with
 // [NewApplier]. Mode selects the backend tier from [Probe]: Full
 // keeps conditional writes and versioned audit refs; Degraded warns
-// once per apply and retires yanked artifacts under _retired/,
-// since nothing versions them.
+// once per apply. Yanks quarantine identically in both.
 type Applier struct {
 	bucket Bucket
 	fetch  Fetcher
 	signer *Signer
 	log    *slog.Logger
 	mode   Mode
+	now    func() time.Time // quarantine record timestamps
 }
 
 // NewApplier wires the applier's dependencies. log receives the
 // audit lines; pass slog.Default() in production.
 func NewApplier(b Bucket, f Fetcher, s *Signer, log *slog.Logger, mode Mode) *Applier {
-	return &Applier{bucket: b, fetch: f, signer: s, log: log, mode: mode}
+	return &Applier{bucket: b, fetch: f, signer: s, log: log, mode: mode, now: time.Now}
 }
 
 // Apply executes the plan. Per provider, in the plan's deterministic
@@ -54,8 +55,8 @@ func NewApplier(b Bucket, f Fetcher, s *Signer, log *slog.Logger, mode Mode) *Ap
 // signing outputs, write version documents, then commit with a
 // conditional index.json write — the index is written last so a
 // crash at any earlier step leaves observable state unchanged and a
-// rerun converges. Removal rewrites the index first, then deletes
-// version documents; zips stay for forensics. A conditional-write
+// rerun converges. Removal rewrites the index first, then moves the
+// version document, zips, and signing outputs to _quarantine/. A conditional-write
 // failure aborts the whole apply with [ErrConflict] (exit 3): a
 // concurrent writer invalidates every remaining assumption.
 func (a *Applier) Apply(ctx context.Context, plan *mirror.Plan, actual *Actual) (err error) {
@@ -70,6 +71,9 @@ func (a *Applier) Apply(ctx context.Context, plan *mirror.Plan, actual *Actual) 
 	}
 	// Fail closed before any fetch or write: no cosign, no apply.
 	if err := a.signer.Preflight(ctx); err != nil {
+		return err
+	}
+	if err := a.migrateLegacyRetired(ctx); err != nil {
 		return err
 	}
 
@@ -251,23 +255,46 @@ func (a *Applier) writeVersionDocs(ctx context.Context, w *providerWork, actual 
 	return nil
 }
 
-// retract deletes removed version documents after the index rewrite:
+// retract quarantines removed versions after the index rewrite:
 // consumers never see a listed-but-missing version document, and our
-// own fail-closed reader never trips on sluice-authored state. On
-// degraded backends yanked artifacts are retired under _retired/
-// first — nothing versions them, so deletion without a copy would
-// destroy the forensics record.
+// own fail-closed reader never trips on sluice-authored state. Every
+// yanked object is copied under _quarantine/ before anything is
+// deleted, on every backend, so a yank never destroys bytes. Zips and
+// signing outputs leave their serving keys first and the version
+// document last: while it remains, the reader sees an unfinished yank
+// and the next apply completes it.
 func (a *Applier) retract(ctx context.Context, w *providerWork, actual *Actual) error {
 	for _, ver := range w.removes {
-		if a.mode == ModeDegraded {
-			if err := a.retire(ctx, w.source, ver, actual); err != nil {
-				return err
-			}
-		}
-		vid, err := a.bucket.Delete(ctx, versionKey(w.source, ver))
+		served, err := a.quarantine(ctx, w.source, ver, actual)
 		if err != nil {
 			return err
 		}
+		docKey := versionKey(w.source, ver)
+		docEntry := &quarantineEntry{
+			provider: w.source, version: ver,
+			sourceKey: docKey, destKey: quarantinePrefix + docKey,
+		}
+		for _, o := range served {
+			if o.key == docKey {
+				docEntry.destVersionID = o.destVersionID
+				continue
+			}
+			vid, err := a.bucket.Delete(ctx, o.key)
+			if err != nil {
+				return fmt.Errorf("removing %s: %w", o.key, err)
+			}
+			a.auditQuarantine(ctx, &quarantineEntry{
+				provider: w.source, version: ver,
+				sourceKey: o.key, destKey: quarantinePrefix + o.key,
+				destVersionID: o.destVersionID, sourceVersionID: vid,
+			})
+		}
+		vid, err := a.bucket.Delete(ctx, docKey)
+		if err != nil {
+			return fmt.Errorf("removing %s: %w", docKey, err)
+		}
+		docEntry.sourceVersionID = vid
+		a.auditQuarantine(ctx, docEntry)
 		for plat, doc := range actual.Docs[w.source][ver].Archives {
 			h1 := ""
 			if len(doc.Hashes) > 0 {
@@ -277,44 +304,6 @@ func (a *Applier) retract(ctx context.Context, w *providerWork, actual *Actual) 
 				action: "retract", provider: w.source, version: ver,
 				platform: plat, h1: h1, s3VersionID: vid,
 			})
-		}
-	}
-	return nil
-}
-
-// retiredPrefix namespaces recycle-bin copies of yanked artifacts on
-// degraded backends. Depth keeps them clear of source discovery (see
-// keys.go), like the probe prefix.
-const retiredPrefix = "_retired/"
-
-// retire copies a yanked version's document, zips, and any present
-// signing outputs under _retired/ before deletion — the degraded-mode
-// forensics substitute where no versions exist. Absent objects are
-// skipped (keyless signing emits no certificate); a copy failure
-// aborts before any delete, so a failed retire never loses bytes.
-func (a *Applier) retire(ctx context.Context, source, version string, actual *Actual) error {
-	type obj struct {
-		key         string
-		contentType string
-	}
-	objs := make([]obj, 0, 1+(1+len(uploadSuffixes))*len(actual.Docs[source][version].Archives))
-	objs = append(objs, obj{versionKey(source, version), "application/json"})
-	for _, doc := range actual.Docs[source][version].Archives {
-		objs = append(objs, obj{zipKey(source, doc.URL), "application/zip"})
-		for _, suffix := range uploadSuffixes {
-			objs = append(objs, obj{zipKey(source, doc.URL) + suffix, "application/octet-stream"})
-		}
-	}
-	for _, o := range objs {
-		body, _, err := a.bucket.Get(ctx, o.key)
-		if errors.Is(err, ErrNotFound) {
-			continue
-		}
-		if err != nil {
-			return fmt.Errorf("retiring %s: %w", o.key, err)
-		}
-		if _, err := a.bucket.Put(ctx, retiredPrefix+o.key, o.contentType, body, Cond{}); err != nil {
-			return fmt.Errorf("retiring %s: %w", o.key, err)
 		}
 	}
 	return nil

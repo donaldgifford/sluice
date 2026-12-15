@@ -54,7 +54,7 @@ func computePlan(ctx context.Context, m *config.Manifest, b publish.Bucket) (*mi
 	if err != nil {
 		return nil, nil, err
 	}
-	plan, err := mirror.Diff(mirror.Desired(m), actual.State)
+	plan, err := publish.Plan(mirror.Desired(m), actual)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -74,8 +74,13 @@ func runPlan(ctx context.Context, m *config.Manifest, b publish.Bucket, opts pla
 	if err != nil {
 		return err
 	}
+	if opts.verbose && !opts.jsonOut {
+		if _, err := io.WriteString(out, renderQuarantined(actual.Quarantined)); err != nil {
+			return err
+		}
+	}
 
-	rendered := renderPlan(plan, actual.State)
+	rendered := renderPlan(plan, actual.Observed())
 	if opts.jsonOut {
 		data, err := json.MarshalIndent(plan, "", "  ")
 		if err != nil {
@@ -91,6 +96,22 @@ func runPlan(ctx context.Context, m *config.Manifest, b publish.Bucket, opts pla
 		return errChangesPresent
 	}
 	return nil
+}
+
+// renderQuarantined lists quarantined versions for plan --verbose.
+// Quarantined content is never served and never planned; this is
+// visibility only.
+func renderQuarantined(refs []mirror.VersionRef) string {
+	if len(refs) == 0 {
+		return "Quarantined versions: none\n\n"
+	}
+	var b strings.Builder
+	b.WriteString("Quarantined versions:\n")
+	for _, r := range refs {
+		fmt.Fprintf(&b, "  %s %s\n", r.Provider, r.Version)
+	}
+	b.WriteString("\n")
+	return b.String()
 }
 
 // renderPlan renders the human diff, grouped by provider in the

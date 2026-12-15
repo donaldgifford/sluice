@@ -252,8 +252,10 @@ func TestIntegrationApplyLifecycle(t *testing.T) {
 	}
 	desired3 := nullState(map[string][]string{})
 	plan3, actual3 := planAgainst(t, b, desired3)
-	if len(plan3.Remove) != 1 {
-		t.Fatalf("removal plan = %+v, want one remove", plan3)
+	// The conflicted apply above left an unindexed 3.3.0 document at
+	// its serving key; it reads as an unfinished yank and is swept too.
+	if len(plan3.Remove) != 2 {
+		t.Fatalf("removal plan = %+v, want 3.2.4 and the orphaned 3.3.0", plan3)
 	}
 	a3, _, logBuf3 := newTestApplier(t, b)
 	if err := a3.Apply(ctx, plan3, actual3); err != nil {
@@ -262,11 +264,31 @@ func TestIntegrationApplyLifecycle(t *testing.T) {
 	if _, _, err := b.Get(ctx, versionKey(nullSrc, "3.2.4")); !errors.Is(err, ErrNotFound) {
 		t.Error("removed version doc still present")
 	}
-	// Zips are never deleted.
-	if _, _, err := b.Get(ctx, zipKey(nullSrc, "terraform-provider-null_3.2.4_linux_amd64.zip")); err != nil {
-		t.Error("zip deleted on retract")
+	// Quarantine: every yanked object leaves its serving key and
+	// exists under _quarantine/, with a record.
+	for _, key := range []string{
+		versionKey(nullSrc, "3.2.4"),
+		zipKey(nullSrc, "terraform-provider-null_3.2.4_linux_amd64.zip"),
+		zipKey(nullSrc, "terraform-provider-null_3.2.4_darwin_arm64.zip"),
+	} {
+		if _, _, err := b.Get(ctx, key); !errors.Is(err, ErrNotFound) {
+			t.Errorf("%q still at its serving key", key)
+		}
+		if _, _, err := b.Get(ctx, quarantinePrefix+key); err != nil {
+			t.Errorf("%q missing from quarantine: %v", key, err)
+		}
 	}
-	if got := strings.Count(logBuf3.String(), `"action":"retract"`); got != 2 {
-		t.Errorf("retract audit lines = %d, want 2", got)
+	if _, _, err := b.Get(ctx, quarantineRecordKey(nullSrc, "3.2.4")); err != nil {
+		t.Errorf("quarantine record missing: %v", err)
+	}
+	if got := strings.Count(logBuf3.String(), `"action":"retract"`); got != 3 {
+		t.Errorf("retract audit lines = %d, want 3", got)
+	}
+	if !strings.Contains(logBuf3.String(), `"action":"quarantine"`) {
+		t.Error("no quarantine audit lines")
+	}
+	// Converged: quarantined content never plans.
+	if final, _ := planAgainst(t, b, desired3); !final.Empty() {
+		t.Errorf("plan after yank = %+v, want empty", final)
 	}
 }

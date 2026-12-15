@@ -268,14 +268,14 @@ func TestRunApplyDegradedOptInProceeds(t *testing.T) {
 	if !strings.Contains(logOut.String(), "degraded backend") {
 		t.Errorf("no degraded WARN in audit log: %s", logOut.String())
 	}
-	// Yanked 6.1.0 retired (degraded mode keeps forensics under _retired/).
+	// Yanked 6.1.0 quarantined (every mode keeps forensics under _quarantine/).
 	found := false
 	for _, op := range b.ops {
-		if op == "put _retired/"+awsSrc+"/6.1.0.json" {
+		if op == "put _quarantine/"+awsSrc+"/6.1.0.json" {
 			found = true
 		}
 	}
 	if !found {
-		t.Errorf("ops = %v, want retired 6.1.0 doc", b.ops)
+		t.Errorf("ops = %v, want quarantined 6.1.0 doc", b.ops)
 	}
 }

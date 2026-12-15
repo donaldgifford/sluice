@@ -16,8 +16,16 @@
 //   - The index write is conditional (If-Match on the ETag captured
 //     when actual state was read; If-None-Match for a first publish).
 //     A concurrent writer surfaces as [ErrConflict] — exit 3, re-plan.
-//   - Removal rewrites the index without the version first, then
-//     deletes <version>.json. Zips are never deleted (forensics).
+//   - Removal (a yank) rewrites the index without the version first,
+//     then quarantines it: the version document, zips, and signing
+//     outputs are copied under _quarantine/ with a [QuarantineRecord],
+//     then removed from their serving keys, zips first and the version
+//     document last. Nothing yanked stays servable and nothing is
+//     destroyed. A version document left unindexed by an interrupted
+//     run is read as a pending yank ([Actual].Pending) and [Plan]
+//     schedules it again, so reruns converge.
+//   - Keys under "_"-prefixed reserved prefixes (_sluice/probe/,
+//     _quarantine/, _meta/) are never provider state.
 //   - Every artifact is cosign-signed and carries an in-toto
 //     attestation before upload; a missing or wrong-version cosign
 //     fails the apply before anything is fetched or written.
@@ -32,6 +40,7 @@
 // objects and honor conditional writes — the contract above holds
 // verbatim. Degraded backends do at least one of neither: apply fails
 // closed without an explicit opt-in, opted-in applies warn once in
-// the audit trail, yanked artifacts retire under _retired/ instead of
-// versioning, and audit version IDs are empty.
+// the audit trail, and audit version IDs are empty. Quarantine is the
+// same on every tier; objects under the legacy _retired/ prefix are
+// moved to _quarantine/ by the next apply with work.
 package publish
