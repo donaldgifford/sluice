@@ -174,7 +174,7 @@ mirror. A green run proves the whole chain end to end.
 ```text
 cmd/sluice/           main package — thin; wires commands
 internal/             library code (private to this module)
-actions/setup/        composite action: install a verified sluice + cosign
+actions/              composite actions: setup (install), plan-comment (PR plan)
 examples/terraform/   mirror bucket and publisher role examples
 docs/                 rfc/ adr/ design/ impl/ investigation/
 docs/sluice-spec.md   HCL schema, commands, exit codes

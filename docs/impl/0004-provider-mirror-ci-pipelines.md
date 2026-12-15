@@ -221,9 +221,13 @@ rely on it.
 #### Success Criteria
 
 - A PR that adds one version and yanks another shows exactly one comment with
-  both rows, updated in place on the next push.
+  both rows, updated in place on the next push. (The `plan-comment` CI job seeds
+  exactly that plan against LocalStack and asserts one fixture comment on every
+  PR push.)
 - A plan with no changes produces a passing check and a "no changes" comment.
+  (Exit 0 passes the step; the `empty` golden file pins the body.)
 - A schema-breaking change to the plan JSON fails a test in this repo.
+  (`TestPlanJSONMatchesSchema` and `TestPlanSchemaRejectsDrift`.)
 
 <!--docz:criteria:end-->
 <!--docz:phase:end-->

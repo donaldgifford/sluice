@@ -198,8 +198,16 @@ jobs:
           just build
           echo "${PWD}/build/bin" >>"$GITHUB_PATH"
 
-      - name: Create the fixture bucket
-        run: aws --endpoint-url http://localhost:4566 s3api create-bucket --bucket sluice-plan-comment-ci
+      # Seed a served version the manifest does not approve, so the plan
+      # carries both an add (3.2.4) and a yank (3.2.3).
+      - name: Create and seed the fixture bucket
+        run: |
+          ls_aws() { aws --endpoint-url http://localhost:4566 "$@"; }
+          src=registry.terraform.io/hashicorp/null
+          ls_aws s3api create-bucket --bucket sluice-plan-comment-ci
+          echo '{"versions":{"3.2.3":{}}}' | ls_aws s3 cp - "s3://sluice-plan-comment-ci/${src}/index.json"
+          echo '{"archives":{"linux_amd64":{"url":"terraform-provider-null_3.2.3_linux_amd64.zip","hashes":["h1:x"]}}}' \
+            | ls_aws s3 cp - "s3://sluice-plan-comment-ci/${src}/3.2.3.json"
 
       - name: Run the plan-comment action
         id: plan
@@ -215,7 +223,8 @@ jobs:
         run: |
           test "${{ steps.plan.outputs.exitcode }}" = 2
           test "${{ steps.plan.outputs.has-changes }}" = true
-          jq -e '.add | length == 1' "${{ steps.plan.outputs.plan-json }}"
+          jq -e '(.add | length == 1) and (.remove | length == 1)' "${{ steps.plan.outputs.plan-json }}"
+          grep -q 'remove (yank)' "${{ steps.plan.outputs.plan-markdown }}"
 
       # Exactly one sticky comment, however many pushes the PR has seen.
       - name: The PR carries one fixture comment
