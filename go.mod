@@ -1,6 +1,6 @@
 module github.com/donaldgifford/sluice
 
-go 1.26.11
+go 1.26.12
 
 require (
 	github.com/ProtonMail/go-crypto v1.4.1
