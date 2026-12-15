@@ -1,0 +1,74 @@
+---
+# yaml-language-server: $schema=https://www.schemastore.org/github-action.json
+name: sluice plan comment
+description: >-
+  Validate the manifest, run sluice plan, and show the result as one sticky pull request comment and in the job summary.
+author: donaldgifford
+
+inputs:
+  config-dir:
+    description: Directory of manifest files. Set this or config-file.
+    required: false
+    default: ""
+  config-file:
+    description: A single manifest file. Set this or config-dir.
+    required: false
+    default: ""
+  comment:
+    description: >-
+      "true" posts or updates the sticky PR comment. "false" is standalone mode: the plan goes to the job summary only, for
+      repos that run it as a check.
+    required: false
+    default: "true"
+  comment-id:
+    description: >-
+      Tells this plan's comment apart from others on the same PR, for example one per mirror.
+    required: false
+    default: default
+  title:
+    description: Heading for the rendered plan.
+    required: false
+    default: sluice plan
+  s3-endpoint:
+    description: S3-compatible endpoint URL (passed as --s3-endpoint).
+    required: false
+    default: ""
+  s3-path-style:
+    description: '"true" passes --s3-path-style.'
+    required: false
+    default: "false"
+  github-token:
+    description: Token used for the comment. Needs pull-requests write.
+    required: false
+    default: ${{ github.token }}
+
+outputs:
+  exitcode:
+    description: >-
+      sluice plan's exit code: 0 no changes, 2 changes present, 1 failed.
+    value: ${{ steps.plan.outputs.exitcode }}
+  has-changes:
+    description: '"true" when the plan has changes.'
+    value: ${{ steps.plan.outputs.has-changes }}
+  plan-json:
+    description: Path of the plan --json output.
+    value: ${{ steps.plan.outputs.plan-json }}
+  plan-markdown:
+    description: Path of the rendered Markdown.
+    value: ${{ steps.plan.outputs.plan-markdown }}
+
+runs:
+  using: composite
+  steps:
+    - id: plan
+      shell: bash
+      run: '"${GITHUB_ACTION_PATH}/plan-comment.sh"'
+      env:
+        CONFIG_DIR: ${{ inputs.config-dir }}
+        CONFIG_FILE: ${{ inputs.config-file }}
+        COMMENT: ${{ inputs.comment }}
+        COMMENT_ID: ${{ inputs.comment-id }}
+        TITLE: ${{ inputs.title }}
+        S3_ENDPOINT: ${{ inputs.s3-endpoint }}
+        S3_PATH_STYLE: ${{ inputs.s3-path-style }}
+        GH_TOKEN: ${{ inputs.github-token }}

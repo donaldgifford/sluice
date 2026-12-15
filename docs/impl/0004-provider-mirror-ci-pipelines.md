@@ -202,16 +202,16 @@ rely on it.
 - [x] Golden-file tests for the renderer: empty plan, adds only, yank only,
       platform add, multiple registries, and a large plan that must truncate
       below GitHub's comment size limit.
-- [ ] Create `actions/plan-comment/action.yml`: run `validate`, then
+- [x] Create `actions/plan-comment/action.yml`: run `validate`, then
       `plan --json --detailed-exitcode`; treat exit 2 as "changes present" and
       exit 1 as a failed check.
-- [ ] Post a sticky comment: find the previous one by a hidden marker and update
+- [x] Post a sticky comment: find the previous one by a hidden marker and update
       it in place, so a PR carries one current plan, not a history.
-- [ ] Emit outputs for callers: `exitcode`, `has-changes`, and the path to the
+- [x] Emit outputs for callers: `exitcode`, `has-changes`, and the path to the
       plan JSON.
-- [ ] Support fork PRs safely: the action needs only read access to the bucket
+- [x] Support fork PRs safely: the action needs only read access to the bucket
       and `pull-requests: write`; document the permissions block.
-- [ ] Add a standalone mode with no PR comment (job summary only), so module
+- [x] Add a standalone mode with no PR comment (job summary only), so module
       repos can use it as a check per DESIGN-0003 Open Question 1.
 
 <!--docz:tasks:end-->
