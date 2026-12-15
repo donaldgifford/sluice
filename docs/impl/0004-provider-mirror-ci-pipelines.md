@@ -245,9 +245,9 @@ LocalStack before any real bucket sees them.
 
 #### Tasks
 
-- [ ] Create `examples/governance/` as the home for the reference pipeline: the
+- [x] Create `examples/governance/` as the home for the reference pipeline: the
       governance repo is made by copying it.
-- [ ] Manifest skeleton: a `mirror` block plus a permanent canary provider
+- [x] Manifest skeleton: a `mirror` block plus a permanent canary provider
       (`hashicorp/null`), so every apply and every drift plan verifies one real
       provider end to end.
 - [ ] Plan-on-PR workflow: setup action, plan-comment action, read-only
