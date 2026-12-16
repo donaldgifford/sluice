@@ -46,8 +46,8 @@ mirror hands-off: humans only ever review PRs.
 
 ### Goals
 
-- CLI releases are reproducible, versioned, and distributed through the standard
-  internal tooling channel.
+- CLI releases are reproducible, versioned, signed, and distributed through
+  GitHub Releases.
 - Approved-versions repo: plan-on-PR with a readable diff comment,
   apply-on-merge under a least-privilege OIDC role, event-driven integrity
   verification with a scheduled drift backstop.
@@ -74,11 +74,17 @@ VPC endpoint, so these jobs are pinned to self-hosted VPC runners.
 - **PR/main:** `go test ./...` with `-race`, LocalStack service container for
   integration tests, lint per the Go standards, plus the e2e job (apply to
   LocalStack → `terraform init` against it).
-- **Release (tag):** goreleaser builds platform binaries and a container image;
-  image pinned by digest wherever workflows consume it.
-- **Distribution:** publish through whatever lands from the internal tool
-  registry RFC (mise/aqua/S3-backed manifest); the release job uploads to that
-  channel so developer machines and CI resolve the same binary.
+- **Release (merge to `main`):** the PR's semver label drives the tag, then
+  goreleaser builds `.tar.gz` archives for linux and darwin on amd64 and arm64,
+  a `checksums.txt` GPG-signed as `checksums.txt.sig`, and a syft SBOM per
+  archive. Archives only, no container image (amended 2026-12-15, IMPL-0004 Open
+  Question 2): workflows install through the `actions/setup` composite action,
+  which takes a pinned version and verifies the archive against the signed
+  checksums before it runs.
+- **Distribution:** GitHub Releases is the channel: the setup action in CI and
+  mise's `github:` backend on developer machines resolve the same archive
+  (amended 2026-12-15, IMPL-0004 Open Question 3). Revisit when the internal
+  tool registry RFC lands.
 
 ### Approved-versions repository pipeline
 

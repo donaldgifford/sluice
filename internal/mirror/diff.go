@@ -41,6 +41,17 @@ func (p *Plan) Empty() bool {
 	return len(p.Add) == 0 && len(p.Remove) == 0 && len(p.AddPlatform) == 0
 }
 
+// Summary is the one-line count every plan renderer ends with, for
+// example "Plan: 1 to add, 1 to remove, 1 platform change.".
+func (p *Plan) Summary() string {
+	changes := "changes"
+	if len(p.AddPlatform) == 1 {
+		changes = "change"
+	}
+	return fmt.Sprintf("Plan: %d to add, %d to remove, %d platform %s.",
+		len(p.Add), len(p.Remove), len(p.AddPlatform), changes)
+}
+
 // Diff reconciles desired against actual. Ordering is deterministic:
 // providers lexically (addresses are normalized lowercase), versions
 // version-aware (6.9.0 before 6.10.0, prereleases before their

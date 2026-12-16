@@ -123,26 +123,47 @@ is gated on INV-0001 and can run after Phase 6 has started.
 Make a released `sluice` trivially and verifiably installable in someone else's
 workflow. Everything later depends on this.
 
+**Pipeline audit (2026-12-15).** DESIGN-0003's "CLI repository pipeline", line
+by line, against `ci.yml`, `release.yml`, and `.goreleaser.yml`:
+
+| DESIGN-0003 line                                   | Status  | What exists                                                                                                                              |
+| -------------------------------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| PR/main: `go test ./...` with `-race`              | Done    | `ci.yml` job `test-go`: `just test-coverage` (race) plus the per-package coverage gate.                                                  |
+| PR/main: LocalStack service for integration tests  | Done    | `ci.yml` job `integration`: LocalStack 4.4 service, `just test-integration`.                                                             |
+| PR/main: lint per the Go standards                 | Done    | `ci.yml` job `lint` (golangci-lint v2.11.4); `terraform-examples` adds fmt and validate for the examples.                                |
+| PR/main: e2e, apply to LocalStack then `init`      | Done    | `ci.yml` job `e2e`, Terraform and OpenTofu, including a yank leg; the bucket comes from the mirror-bucket example.                       |
+| Release (tag): goreleaser builds platform binaries | Changed | Releases run on merge to `main`: `pr-semver-bump` tags from the PR label, then goreleaser builds linux and darwin on amd64 and arm64.    |
+| Release: archives, checksums, signatures           | Changed | `.tar.gz` archives, `checksums.txt` GPG-signed as `checksums.txt.sig`, and a syft SPDX SBOM per archive. Not in the design; added.       |
+| Release: a container image                         | Dropped | Archives only (Open Question 2). Workflows install through the setup action, which pins a version and verifies it.                       |
+| Release: image pinned by digest in workflows       | Dropped | Replaced by the setup action's pinned `version` input and checksum and signature verification.                                           |
+| Distribution: the internal tool registry channel   | Changed | GitHub Releases is the documented channel (setup action in CI, mise `github:` on machines); also in our internal registry, unpublicized. |
+
 <!--docz:tasks:start-->
 
 #### Tasks
 
-- [ ] Audit `ci.yml` and `release.yml` against DESIGN-0003's "CLI repository
+- [x] Audit `ci.yml` and `release.yml` against DESIGN-0003's "CLI repository
       pipeline" and record each line as done, changed, or dropped.
-- [ ] Amend DESIGN-0003: releases are archives only, with no container image.
-- [ ] Document GitHub Releases as the public install path in the README: the
+- [x] Amend DESIGN-0003: releases are archives only, with no container image.
+- [x] Document GitHub Releases as the public install path in the README: the
       setup action in CI and mise's `github:` backend on developer machines.
 - [ ] Add `sluice` to our internal tool registry as well. This is for our own
       use only: the repo is public, so the public docs do not point at it.
-- [ ] Create `actions/setup/action.yml`: inputs `version` (required, no
+      `deferred - human required`: the entry lands in another repository
+      (`donaldgifford/Aqua-Registry`, private, or
+      `donaldgifford/forge-registry`, public), not this branch. The package is
+      the GitHub release: archives `sluice_{{version}}_{{os}}_{{arch}}.tar.gz`,
+      `checksums.txt`, and `checksums.txt.sig` from
+      `actions/setup/release-signing-key.asc`.
+- [x] Create `actions/setup/action.yml`: inputs `version` (required, no
       `latest`) and `cosign-version`; download the release archive for the
       runner's OS/arch, verify it against the release checksums and the checksum
       file's GPG signature, add it to `PATH`.
-- [ ] Have the setup action ensure `cosign` at or above the version `apply`
+- [x] Have the setup action ensure `cosign` at or above the version `apply`
       preflights (2.4), failing early with a clear message otherwise.
-- [ ] Add a CI job that exercises the setup action against the latest published
+- [x] Add a CI job that exercises the setup action against the latest published
       release on Linux and macOS runners, amd64 and arm64 where available.
-- [ ] Document the manual equivalent (download, verify, install) for non-Actions
+- [x] Document the manual equivalent (download, verify, install) for non-Actions
       CI.
 
 <!--docz:tasks:end-->
@@ -172,25 +193,25 @@ rely on it.
 
 #### Tasks
 
-- [ ] Publish the `plan --json` schema as `docs/schemas/plan.schema.json` (the
+- [x] Publish the `plan --json` schema as `docs/schemas/plan.schema.json` (the
       `add` / `remove` / `add_platform` shape in `docs/sluice-spec.md`) and add
       a test that validates real plan output against it.
-- [ ] Implement the Markdown renderer per Open Question 4: one table per
+- [x] Implement the Markdown renderer per Open Question 4: one table per
       provider, add / remove (yank) / platform-add rows, a summary line matching
       the human plan output, and a distinct "no changes" body.
-- [ ] Golden-file tests for the renderer: empty plan, adds only, yank only,
+- [x] Golden-file tests for the renderer: empty plan, adds only, yank only,
       platform add, multiple registries, and a large plan that must truncate
       below GitHub's comment size limit.
-- [ ] Create `actions/plan-comment/action.yml`: run `validate`, then
+- [x] Create `actions/plan-comment/action.yml`: run `validate`, then
       `plan --json --detailed-exitcode`; treat exit 2 as "changes present" and
       exit 1 as a failed check.
-- [ ] Post a sticky comment: find the previous one by a hidden marker and update
+- [x] Post a sticky comment: find the previous one by a hidden marker and update
       it in place, so a PR carries one current plan, not a history.
-- [ ] Emit outputs for callers: `exitcode`, `has-changes`, and the path to the
+- [x] Emit outputs for callers: `exitcode`, `has-changes`, and the path to the
       plan JSON.
-- [ ] Support fork PRs safely: the action needs only read access to the bucket
+- [x] Support fork PRs safely: the action needs only read access to the bucket
       and `pull-requests: write`; document the permissions block.
-- [ ] Add a standalone mode with no PR comment (job summary only), so module
+- [x] Add a standalone mode with no PR comment (job summary only), so module
       repos can use it as a check per DESIGN-0003 Open Question 1.
 
 <!--docz:tasks:end-->
@@ -200,9 +221,13 @@ rely on it.
 #### Success Criteria
 
 - A PR that adds one version and yanks another shows exactly one comment with
-  both rows, updated in place on the next push.
+  both rows, updated in place on the next push. (The `plan-comment` CI job seeds
+  exactly that plan against LocalStack and asserts one fixture comment on every
+  PR push.)
 - A plan with no changes produces a passing check and a "no changes" comment.
+  (Exit 0 passes the step; the `empty` golden file pins the body.)
 - A schema-breaking change to the plan JSON fails a test in this repo.
+  (`TestPlanJSONMatchesSchema` and `TestPlanSchemaRejectsDrift`.)
 
 <!--docz:criteria:end-->
 <!--docz:phase:end-->
@@ -220,38 +245,42 @@ LocalStack before any real bucket sees them.
 
 #### Tasks
 
-- [ ] Create `examples/governance/` as the home for the reference pipeline: the
+- [x] Create `examples/governance/` as the home for the reference pipeline: the
       governance repo is made by copying it.
-- [ ] Manifest skeleton: a `mirror` block plus a permanent canary provider
+- [x] Manifest skeleton: a `mirror` block plus a permanent canary provider
       (`hashicorp/null`), so every apply and every drift plan verifies one real
       provider end to end.
-- [ ] Plan-on-PR workflow: setup action, plan-comment action, read-only
+- [x] Plan-on-PR workflow: setup action, plan-comment action, read-only
       credentials, `runs-on` as an input defaulting to the self-hosted VPC
       runner label.
-- [ ] Apply-on-merge workflow: `apply --auto-approve` under the publisher
+- [x] Apply-on-merge workflow: `apply --auto-approve` under the publisher
       identity, wrapped in a GitHub environment with reviewers disabled and
       deployment logging on.
-- [ ] Document the publisher OIDC trust condition
+- [x] Document the publisher OIDC trust condition
       (`repo:<org>/<repo>:ref:refs/heads/main`) and the role policy, linking to
       the requirements contract from IMPL-0003.
-- [ ] One `concurrency` group shared by plan-on-main, apply, and the backstop,
+- [x] One `concurrency` group shared by plan-on-main, apply, and the backstop,
       with `cancel-in-progress: false`, so runs queue and nothing is cancelled.
-- [ ] Conflict handling: on exit 3, re-run `plan`, attach the fresh diff to the
+- [x] Conflict handling: on exit 3, re-run `plan`, attach the fresh diff to the
       job summary, and fail the job for a human.
-- [ ] Registry-outage handling: bounded retry with backoff around `apply`, then
+- [x] Registry-outage handling: bounded retry with backoff around `apply`, then
       fail; confirm a failed apply leaves the index untouched.
-- [ ] Run-level attestation per Open Question 5: cosign over the applied change
+- [x] Run-level attestation per Open Question 5: cosign over the applied change
       set plus outcome, stored under `_meta/`, keyed so one run maps to one
       evidence object. Note that `apply --json` prints the plan today and does
-      not carry an outcome.
-- [ ] Daily drift backstop: scheduled `plan --detailed-exitcode`; on exit 2 open
+      not carry an outcome. Done as `apply --attest-run`: a record and its
+      Sigstore bundle at `_meta/runs/<run-id>.json[.sigstore.json]`. Finding
+      along the way: the per-artifact `.intoto.jsonl` files `apply` uploads are
+      cosign's `--output-attestation`, the unsigned in-toto statement, not a
+      signed envelope; Phase 5's artifact check needs a signed form.
+- [x] Daily drift backstop: scheduled `plan --detailed-exitcode`; on exit 2 open
       or update a single drift issue and alert per Open Question 9; on exit 0
       close the issue.
-- [ ] Backend profiles per Open Question 6: endpoint, path style, and credential
+- [x] Backend profiles per Open Question 6: endpoint, path style, and credential
       source as inputs.
-- [ ] CI in this repo that runs the plan, apply, attest, and backstop steps
+- [x] CI in this repo that runs the plan, apply, attest, and backstop steps
       against LocalStack, as DESIGN-0003's testing strategy calls for.
-- [ ] A drift test: mutate the LocalStack bucket out of band and assert the
+- [x] A drift test: mutate the LocalStack bucket out of band and assert the
       backstop reports exit 2 and renders the drift.
 
 <!--docz:tasks:end-->
@@ -261,11 +290,19 @@ LocalStack before any real bucket sees them.
 #### Success Criteria
 
 - From a clean LocalStack bucket, CI plans, applies, attests, and re-plans to an
-  empty diff using the reference workflows' own steps.
+  empty diff using the reference workflows' own steps. (`just governance-e2e`,
+  CI job `governance`.)
 - Two applies started together queue; neither is cancelled and the second sees
-  the first's result.
+  the first's result. (The harness serializes two concurrent applies with a lock
+  standing in for the `sluice-mirror` concurrency group: both succeed and the
+  second records `no_changes`. It also checks both workflows declare the group
+  with `cancel-in-progress: false`; GitHub's own queueing is not exercised
+  outside a real repository.)
 - An out-of-band bucket write turns the backstop red with a readable diff.
-- Every apply leaves one verifiable attestation under `_meta/`.
+  (Harness step 8: exit 2 and a `remove (yank)` row for the injected version.)
+- Every apply leaves one verifiable attestation under `_meta/`. (Every
+  `sluice-apply.sh` try writes one; the harness verifies the first with
+  `cosign verify-blob-attestation` and checks the outcomes of the rest.)
 
 <!--docz:criteria:end-->
 <!--docz:phase:end-->
@@ -282,26 +319,30 @@ Automate both directions of the version flow so humans only review PRs.
 
 #### Tasks
 
-- [ ] Inflow: a custom regex manager over the manifest's `versions = [...]`
+- [x] Inflow: a custom regex manager over the manifest's `versions = [...]`
       lists using the `terraform-provider` datasource, deriving the provider
       address from the block label.
-- [ ] Handle non-default registries (for example `registry.opentofu.org`
+- [x] Handle non-default registries (for example `registry.opentofu.org`
       addresses) with the right `registryUrl`.
-- [ ] Decide how a new upstream version is proposed: appended to the list, never
+- [x] Decide how a new upstream version is proposed: appended to the list, never
       replacing an entry, since the list is an allowlist and not a pin.
-- [ ] Outflow: a `customDatasource` per mirror pointed at each provider's
+- [x] Outflow: a `customDatasource` per mirror pointed at each provider's
       `index.json`, with a jsonata transform turning the keys of `.versions`
       into releases.
-- [ ] Outflow package rule that redirects `terraform-provider` lookups in
+- [x] Outflow package rule that redirects `terraform-provider` lookups in
       consumer repos to the mirror datasource, so PRs can only reference
       mirrored versions.
 - [ ] Publish the inflow and outflow presets in `donaldgifford/renovate-config`.
-- [ ] Add a standard, self-contained Renovate example under
+      **Deferred - human required:** a change to another repository. The presets
+      are `examples/governance/renovate/governance.json` and `consumer.json`
+      with the mirror URL parameterized.
+- [x] Add a standard, self-contained Renovate example under
       `examples/governance/renovate/`, based on our config but with no
       dependency on the org presets, so other users can copy it as is.
-- [ ] Fixture tests: a sample manifest and a canned `index.json`, validated with
+- [x] Fixture tests: a sample manifest and a canned `index.json`, validated with
       `renovate-config-validator` and a local dry run.
-- [ ] Document reachability: the outflow datasource needs to read the mirror, so
+      (`just     renovate-fixtures`, in the official Renovate image.)
+- [x] Document reachability: the outflow datasource needs to read the mirror, so
       hosted Renovate cannot reach a VPC-only bucket.
 
 <!--docz:tasks:end-->
@@ -311,10 +352,11 @@ Automate both directions of the version flow so humans only review PRs.
 #### Success Criteria
 
 - A dry run against the fixture manifest proposes an upstream version that is
-  not yet listed, as an addition.
+  not yet listed, as an addition. (Script step 2: every block gets an update
+  whose replace target is the list's last entry and closing bracket.)
 - A dry run against a consumer fixture proposes only versions present in the
-  fixture `index.json`.
-- A version yanked from the fixture index stops being proposed.
+  fixture `index.json`. (Step 3: 3.2.3, while upstream offers newer.)
+- A version yanked from the fixture index stops being proposed. (Step 4.)
 
 <!--docz:criteria:end-->
 <!--docz:phase:end-->
@@ -327,6 +369,11 @@ Automate both directions of the version flow so humans only review PRs.
 
 The edge-triggered check behind the level-triggered backstop. Gated on INV-0001,
 whose Findings, Conclusion, and Recommendation are still empty.
+
+**Deferred - human required (2026-12-15):** every task below waits on INV-0001,
+a decision for the maintainer. The current leaning is to ship both shapes as
+options (an EventBridge-triggered Lambda and an SQS-fed sidecar) over one shared
+verification core, so the INV may conclude "both" rather than pick one.
 
 <!--docz:tasks:start-->
 
@@ -378,6 +425,8 @@ whose Findings, Conclusion, and Recommendation are still empty.
 
 DESIGN-0003's migration plan against a real bucket. These tasks need real
 infrastructure and are `deferred - human required`.
+
+**Deferred - human required:** all tasks in this phase.
 
 <!--docz:tasks:start-->
 
@@ -438,17 +487,18 @@ infrastructure and are `deferred - human required`.
 
 ## Testing Plan
 
-- [ ] Setup action exercised in CI against a real release, including a
+- [x] Setup action exercised in CI against a real release, including a
       tampered-artifact negative test.
-- [ ] Plan JSON validated against the published schema.
-- [ ] Golden-file tests for the Markdown renderer.
-- [ ] Reference pipeline run end to end against LocalStack in CI, including the
+- [x] Plan JSON validated against the published schema.
+- [x] Golden-file tests for the Markdown renderer.
+- [x] Reference pipeline run end to end against LocalStack in CI, including the
       concurrency and out-of-band drift cases.
-- [ ] Attestation round trip: every CI apply's `_meta/` object verifies with
+- [x] Attestation round trip: every CI apply's `_meta/` object verifies with
       `cosign`.
-- [ ] Renovate fixture dry runs for inflow and outflow.
+- [x] Renovate fixture dry runs for inflow and outflow
+      (`just renovate-fixtures`).
 - [ ] Verifier unit and integration tests with recorded events (Phase 5).
-- [ ] `just ci` green; coverage floor holds for any new `internal/` package.
+- [x] `just ci` green; coverage floor holds for any new `internal/` package.
 - [ ] Game-day against real infrastructure (Phase 6, deferred).
 
 <!--docz:testing:end-->

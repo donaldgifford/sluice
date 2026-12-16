@@ -159,6 +159,206 @@ jobs:
         env:
           TF: ${{ matrix.tool }}
 
+  plan-comment:
+    name: Plan-comment action
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    services:
+      localstack:
+        image: localstack/localstack:4.4
+        ports:
+          - 4566:4566
+        env:
+          SERVICES: s3
+        options: >-
+          --health-cmd "curl -sf http://localhost:4566/_localstack/health | grep -E '\"s3\": \"(running|available)\"'" --health-interval
+          5s --health-timeout 5s --health-retries 10
+    env:
+      AWS_ACCESS_KEY_ID: test
+      AWS_SECRET_ACCESS_KEY: test
+      AWS_DEFAULT_REGION: us-east-1
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+
+      - name: Set up mise (for just)
+        uses: jdx/mise-action@v4
+        with:
+          experimental: true
+
+      # The action under test runs this branch's sluice, not a release.
+      - name: Build sluice onto PATH
+        run: |
+          just build
+          echo "${PWD}/build/bin" >>"$GITHUB_PATH"
+
+      # Seed a served version the manifest does not approve, so the plan
+      # carries both an add (3.2.4) and a yank (3.2.3).
+      - name: Create and seed the fixture bucket
+        run: |
+          ls_aws() { aws --endpoint-url http://localhost:4566 "$@"; }
+          src=registry.terraform.io/hashicorp/null
+          ls_aws s3api create-bucket --bucket sluice-plan-comment-ci
+          echo '{"versions":{"3.2.3":{}}}' | ls_aws s3 cp - "s3://sluice-plan-comment-ci/${src}/index.json"
+          echo '{"archives":{"linux_amd64":{"url":"terraform-provider-null_3.2.3_linux_amd64.zip","hashes":["h1:x"]}}}' \
+            | ls_aws s3 cp - "s3://sluice-plan-comment-ci/${src}/3.2.3.json"
+
+      - name: Run the plan-comment action
+        id: plan
+        uses: ./actions/plan-comment
+        with:
+          config-file: .github/fixtures/plan-comment.hcl
+          comment-id: ci-fixture
+          title: sluice plan (CI fixture)
+          s3-endpoint: http://localhost:4566
+          s3-path-style: "true"
+
+      - name: Outputs report the planned add
+        run: |
+          test "${{ steps.plan.outputs.exitcode }}" = 2
+          test "${{ steps.plan.outputs.has-changes }}" = true
+          jq -e '(.add | length == 1) and (.remove | length == 1)' "${{ steps.plan.outputs.plan-json }}"
+          grep -q 'remove (yank)' "${{ steps.plan.outputs.plan-markdown }}"
+
+      # Exactly one sticky comment, however many pushes the PR has seen.
+      - name: The PR carries one fixture comment
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        run: |
+          n="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/issues/${{ github.event.pull_request.number }}/comments" \
+            --jq '[.[] | select(.body | startswith("<!-- sluice-plan-comment:ci-fixture -->"))] | length' \
+            | jq -s add)"
+          test "${n}" = 1
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - name: Run the action in standalone mode
+        uses: ./actions/plan-comment
+        with:
+          config-file: .github/fixtures/plan-comment.hcl
+          comment: "false"
+          comment-id: ci-standalone
+          title: sluice plan (standalone)
+          s3-endpoint: http://localhost:4566
+          s3-path-style: "true"
+
+      - name: Standalone mode posted no comment
+        if: github.event_name == 'pull_request'
+        run: |
+          n="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/issues/${{ github.event.pull_request.number }}/comments" \
+            --jq '[.[] | select(.body | startswith("<!-- sluice-plan-comment:ci-standalone -->"))] | length' \
+            | jq -s add)"
+          test "${n}" = 0
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  setup-action:
+    name: Setup action (${{ matrix.runner }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, macos-15-intel]
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Resolve the latest published release
+        id: latest
+        run: echo "version=$(gh release view --json tagName -q .tagName)" >>"$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - name: Install sluice with the setup action
+        id: setup
+        uses: ./actions/setup
+        with:
+          version: ${{ steps.latest.outputs.version }}
+
+      - name: The installed binaries run from PATH
+        run: |
+          sluice --version
+          cosign version
+          test "$(command -v sluice)" = "${{ steps.setup.outputs.sluice-path }}"
+
+  setup-action-tampered:
+    name: Setup action rejects tampered releases
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        tamper: [archive, checksums]
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Copy the latest release and tamper with it
+        id: fixture
+        run: |
+          tag="$(gh release view --json tagName -q .tagName)"
+          version="${tag#v}"
+          dir="${RUNNER_TEMP}/release"
+          gh release download "${tag}" -D "${dir}" \
+            -p checksums.txt -p checksums.txt.sig -p "sluice_${version}_linux_amd64.tar.gz"
+          case "${{ matrix.tamper }}" in
+            archive) printf 'x' >>"${dir}/sluice_${version}_linux_amd64.tar.gz" ;;
+            checksums) echo "# tampered" >>"${dir}/checksums.txt" ;;
+          esac
+          echo "version=${version}" >>"$GITHUB_OUTPUT"
+          echo "url=file://${dir}" >>"$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - name: Run the setup action against the tampered copy
+        id: setup
+        continue-on-error: true
+        uses: ./actions/setup
+        with:
+          version: ${{ steps.fixture.outputs.version }}
+          release-url: ${{ steps.fixture.outputs.url }}
+
+      - name: The action failed and installed nothing
+        run: |
+          test "${{ steps.setup.outcome }}" = failure
+          ! command -v sluice
+
+  governance:
+    name: Governance pipeline (LocalStack)
+    runs-on: ubuntu-latest
+    services:
+      localstack:
+        image: localstack/localstack:4.4
+        ports:
+          - 4566:4566
+        env:
+          SERVICES: s3
+        options: >-
+          --health-cmd "curl -sf http://localhost:4566/_localstack/health | grep -E '\"s3\": \"(running|available)\"'" --health-interval
+          5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+
+      - name: Set up mise (just, cosign)
+        uses: jdx/mise-action@v4
+        with:
+          experimental: true
+
+      # The reference workflows' own scripts: plan, apply, attest, re-plan,
+      # backstop, queued applies, a registry outage, and out-of-band drift.
+      - name: Run the reference pipeline
+        run: just governance-e2e
+        env:
+          SLUICE_LOCALSTACK_ENDPOINT: http://localhost:4566
+          COSIGN_PASSWORD: sluice-e2e
+
   security:
     name: Security Scan
     runs-on: ubuntu-latest

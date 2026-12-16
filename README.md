@@ -11,6 +11,68 @@ except through that gate.
 There is no state file. The mirror's own `index.json` and `<version>.json` are
 the record — what Terraform can see _is_ the state.
 
+## Install
+
+Releases are published on
+[GitHub Releases](https://github.com/donaldgifford/sluice/releases): `.tar.gz`
+archives for linux and darwin on amd64 and arm64, a `checksums.txt` signed with
+GPG key `C47D59D86FC24BAEC5BB32712E2CEA0BC2BD8D59`
+([`actions/setup/release-signing-key.asc`](actions/setup/release-signing-key.asc)),
+and an SPDX SBOM per archive.
+
+In GitHub Actions, use the setup action. It downloads the archive for the
+runner, verifies it against the signed checksums, installs a compatible
+`cosign`, and puts both on `PATH`:
+
+```yaml
+- uses: donaldgifford/sluice/actions/setup@v0.3.0 # or a commit SHA
+  with:
+    version: 0.3.0 # required; there is no "latest"
+- run: sluice validate --config-dir approved-providers
+```
+
+On a developer machine, use mise's `github:` backend:
+
+```sh
+mise use github:donaldgifford/sluice@0.3.0
+```
+
+### Manual install
+
+For other CI systems, do what the setup action does: verify the checksum file's
+signature, then the archive's checksum, and only then unpack it.
+
+```sh
+VERSION=0.3.0
+OS=linux     # or darwin
+ARCH=amd64   # or arm64
+BASE="https://github.com/donaldgifford/sluice/releases/download/v${VERSION}"
+ARCHIVE="sluice_${VERSION}_${OS}_${ARCH}.tar.gz"
+
+curl -fsSLO "${BASE}/checksums.txt"
+curl -fsSLO "${BASE}/checksums.txt.sig"
+curl -fsSLO "${BASE}/${ARCHIVE}"
+
+# 1. checksums.txt is signed by the sluice release key. Check the
+#    fingerprint in the VALIDSIG line, not just "Good signature".
+export GNUPGHOME="$(mktemp -d)"
+curl -fsSL https://raw.githubusercontent.com/donaldgifford/sluice/main/actions/setup/release-signing-key.asc \
+  | gpg --batch --import
+gpg --batch --status-fd 1 --verify checksums.txt.sig checksums.txt \
+  | grep -q '^\[GNUPG:\] VALIDSIG C47D59D86FC24BAEC5BB32712E2CEA0BC2BD8D59 '
+
+# 2. The archive matches its checksum (on macOS: shasum -a 256 -c).
+grep " ${ARCHIVE}\$" checksums.txt | sha256sum -c -
+
+# 3. Install.
+tar -xzf "${ARCHIVE}" sluice
+install -m 0755 sluice /usr/local/bin/sluice
+```
+
+Fetch the key once and vendor it in your CI image or repository rather than
+downloading it on every run. `sluice apply` also needs cosign 2.x at 2.4 or
+later on `PATH`.
+
 ## Quickstart
 
 ```sh
@@ -112,6 +174,11 @@ mirror. A green run proves the whole chain end to end.
 ```text
 cmd/sluice/           main package — thin; wires commands
 internal/             library code (private to this module)
+actions/              composite actions: setup (install), plan-comment (PR plan)
+examples/terraform/   mirror bucket and publisher role examples
+examples/governance/  reference plan/apply/drift pipeline for the governance repo
+scripts/governance-e2e.sh  that pipeline end to end on LocalStack
+scripts/renovate-fixtures.sh  the example Renovate configs against fixtures
 docs/                 rfc/ adr/ design/ impl/ investigation/
 docs/sluice-spec.md   HCL schema, commands, exit codes
 scripts/e2e.sh        the init oracle

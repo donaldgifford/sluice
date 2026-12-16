@@ -187,8 +187,10 @@ sluice validate  [--config-dir DIR | --config-file FILE] [--s3-endpoint URL] [--
 sluice plan      [--config-dir DIR | --config-file FILE] [--json] [--detailed-exitcode] [--verbose] [--s3-endpoint URL] [--s3-path-style]
 sluice apply     [--config-dir DIR | --config-file FILE] [--auto-approve] [--json]
                  [--cosign-key REF] [--authorizing-commit SHA] [--allow-unversioned-backend] [--s3-endpoint URL] [--s3-path-style]
+                 [--attest-run [--run-id ID] [--run-url URL] [--run-repository OWNER/REPO]]
 sluice export    [--config-dir DIR | --config-file FILE] [--out FILE] [--s3-endpoint URL] [--s3-path-style]
 sluice bootstrap PATH... [--out FILE]
+sluice render-plan [FILE] [--title TEXT] [--max-bytes N] [--out FILE]
 ```
 
 Backend selection (DESIGN-0005): explicit flags beat `SLUICE_S3_ENDPOINT` /
@@ -223,7 +225,9 @@ registry.terraform.io/cloudflare/cloudflare
 Plan: 1 to add, 1 to remove, 1 platform change.
 ```
 
-`--json` output (stable contract for the PR comment bot):
+`--json` output (stable contract for the PR comment bot, published as the JSON
+Schema [`docs/schemas/plan.schema.json`](schemas/plan.schema.json); a test
+validates real output against it):
 
 ```json
 {
@@ -361,6 +365,19 @@ sorted, deduplicated. Output goes to stdout or `--out`. Constraint info in lock
 files is ignored — lock files record exact versions, which is exactly what
 sluice wants.
 
+### `render-plan`
+
+Reads a `plan --json` document from FILE, or stdin when FILE is omitted or `-`,
+and writes GitHub-flavored Markdown: a heading (`--title`), the human plan's
+summary line, then one table per provider with `add`, `remove (yank)`, and
+`platform add` rows. An empty plan renders
+`No changes. Mirror matches the manifest.` The JSON is decoded strictly against
+the [plan schema](schemas/plan.schema.json): unknown fields are an error. Output
+over `--max-bytes` (default 60000, under GitHub's 65,536-character comment
+limit) drops whole providers from the end and closes with a note counting what
+was left out; the summary line always counts the full plan. No manifest, no
+bucket, no network.
+
 ---
 
 ## Mirror layout (what apply produces)
@@ -373,6 +390,35 @@ registry.terraform.io/
       6.3.0.json                                   {"archives":{"linux_amd64":{"url":"terraform-provider-aws_6.3.0_linux_amd64.zip","hashes":["h1:..."]}}}
       terraform-provider-aws_6.3.0_linux_amd64.zip
 ```
+
+Run evidence from `apply --attest-run` lives under the reserved `_meta/runs/`
+prefix, one pair per CI run:
+
+```text
+_meta/runs/
+  1234567890-1.json                  run record: plan, outcome, commit, run URL, times
+  1234567890-1.json.sigstore.json    Sigstore bundle: signed in-toto attestation over the record
+```
+
+The record is both the attestation's subject and its predicate (type
+`https://github.com/donaldgifford/sluice/apply-run/v1`). `outcome` is `applied`,
+`no_changes`, `conflict`, or `failed`; a failed run also carries `error`. The
+run ID defaults to `$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT`, so each attempt keeps
+its own record, and in full mode both writes are create-only, so evidence is
+never overwritten. Verify a record with:
+
+```sh
+cosign verify-blob-attestation --key cosign.pub \
+  --type https://github.com/donaldgifford/sluice/apply-run/v1 \
+  --bundle 1234567890-1.json.sigstore.json --new-bundle-format 1234567890-1.json
+```
+
+(keyless: replace `--key` with `--certificate-identity` and
+`--certificate-oidc-issuer` for the publishing workflow). The record is written
+after the apply finishes, success or not, and the exit code still reflects the
+apply. `--attest-run` requires `--auto-approve`. This is audit evidence binding
+a change set to a commit and a CI run (DESIGN-0003 Open Question 2); it does not
+stop an out-of-band write.
 
 Consumed by Terraform via:
 

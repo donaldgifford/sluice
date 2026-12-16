@@ -1,0 +1,46 @@
+---
+# yaml-language-server: $schema=https://www.schemastore.org/github-action.json
+name: Set up sluice
+description: >-
+  Install a pinned sluice release, verified against its GPG-signed checksums, plus a cosign that sluice apply accepts.
+author: donaldgifford
+
+inputs:
+  version:
+    description: >-
+      sluice release to install, for example 0.3.0 or v0.3.0. Required; there is no "latest", so every run installs the version
+      you reviewed.
+    required: true
+  cosign-version:
+    description: >-
+      cosign to install when the runner has no cosign 2.x at 2.4 or later on PATH.
+    required: false
+    default: "2.6.1"
+  release-url:
+    description: >-
+      Base URL holding the release assets. Defaults to the GitHub release for the version; override only to test against a
+      mirror or a fixture.
+    required: false
+    default: ""
+
+outputs:
+  sluice-path:
+    description: Absolute path of the installed sluice binary.
+    value: ${{ steps.install.outputs.sluice-path }}
+  cosign-path:
+    description: Absolute path of the cosign that sluice will use.
+    value: ${{ steps.install.outputs.cosign-path }}
+  version:
+    description: The installed sluice version, without a leading v.
+    value: ${{ steps.install.outputs.version }}
+
+runs:
+  using: composite
+  steps:
+    - id: install
+      shell: bash
+      run: '"${GITHUB_ACTION_PATH}/install.sh"'
+      env:
+        SLUICE_VERSION: ${{ inputs.version }}
+        COSIGN_VERSION: ${{ inputs.cosign-version }}
+        RELEASE_URL: ${{ inputs.release-url }}

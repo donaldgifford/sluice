@@ -1,0 +1,28 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "Outflow: in a Terraform or OpenTofu repo, propose only provider versions the sluice mirror serves. Replace mirror.example.com with the mirror's HTTPS base URL.",
+  "extends": ["config:recommended"],
+  "customDatasources": {
+    "sluice-mirror": {
+      "description": "A provider's index.json in the mirror; its .versions keys are the mirrored versions.",
+      "defaultRegistryUrlTemplate": "https://mirror.example.com/{{packageName}}/index.json",
+      "format": "json",
+      "transformTemplates": ["{\"releases\": [$keys(versions).{\"version\": $}]}"]
+    }
+  },
+  "packageRules": [
+    {
+      "description": "Every provider lookup goes to the mirror, never upstream. A default-registry source (\"hashicorp/null\") carries no registryUrl, so this rule matches all of them; the next rule re-points other hostnames.",
+      "matchDatasources": ["terraform-provider"],
+      "overrideDatasource": "custom.sluice-mirror",
+      "overridePackageName": "registry.terraform.io/{{{packageName}}}"
+    },
+    {
+      "description": "OpenTofu-registry providers (source = \"registry.opentofu.org/...\"): same mirror, their own hostname directory.",
+      "matchDatasources": ["terraform-provider"],
+      "matchRegistryUrls": ["https://registry.opentofu.org"],
+      "overrideDatasource": "custom.sluice-mirror",
+      "overridePackageName": "registry.opentofu.org/{{{packageName}}}"
+    }
+  ]
+}

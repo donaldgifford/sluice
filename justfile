@@ -64,6 +64,16 @@ test-pkg pkg:
 e2e tool="terraform": build
     @./scripts/e2e.sh {{ tool }}
 
+# Reference governance pipeline (examples/governance) end to end on LocalStack
+[group('test')]
+governance-e2e: build
+    @./scripts/governance-e2e.sh
+
+# Renovate configs (examples/governance/renovate) against their fixtures, in Docker
+[group('test')]
+renovate-fixtures:
+    @./scripts/renovate-fixtures.sh
+
 # Run integration tests (//go:build integration), which need external services
 [group('test')]
 test-integration:
@@ -154,15 +164,16 @@ lint-md:
     @markdownlint-cli2 "**/*.md"
     @prettier --check "**/*.md"
 
-# Lint GitHub Actions workflows
+# Lint GitHub Actions workflows, including the governance example's
 [group('lint')]
 lint-actions:
     @actionlint
+    @actionlint examples/governance/.github/workflows/*.yml
 
-# Lint the shell scripts in scripts/
+# Lint the shell scripts in scripts/, actions/, and the governance example
 [group('lint')]
 lint-shell:
-    @shellcheck scripts/*.sh
+    @shellcheck scripts/*.sh actions/*/*.sh examples/governance/scripts/*.sh
 
 # ─── Terraform examples ─────────────────────────────────────────────
 # TF selects the binary: `TF=tofu just tf-test` runs the same suites

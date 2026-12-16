@@ -43,6 +43,7 @@ func newRootCmd(info buildInfo) *cobra.Command {
 		newApplyCmd(),
 		newExportCmd(),
 		newBootstrapCmd(),
+		newRenderPlanCmd(),
 	)
 	return root
 }
