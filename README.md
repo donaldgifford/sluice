@@ -73,6 +73,16 @@ Fetch the key once and vendor it in your CI image or repository rather than
 downloading it on every run. `sluice apply` also needs cosign 2.x at 2.4 or
 later on `PATH`.
 
+Releases from v0.3.1 on also carry GitHub build provenance for each archive and
+`checksums.txt`. With the GitHub CLI, steps 1 and 2 can be replaced by:
+
+```sh
+gh attestation verify "${ARCHIVE}" --repo donaldgifford/sluice \
+  --signer-workflow donaldgifford/sluice/.github/workflows/release.yml
+```
+
+mise's `aqua:` backend checks the same attestation when it installs sluice.
+
 ## Quickstart
 
 ```sh

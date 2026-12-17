@@ -154,7 +154,11 @@ by line, against `ci.yml`, `release.yml`, and `.goreleaser.yml`:
       `donaldgifford/forge-registry`, public), not this branch. The package is
       the GitHub release: archives `sluice_{{version}}_{{os}}_{{arch}}.tar.gz`,
       `checksums.txt`, and `checksums.txt.sig` from
-      `actions/setup/release-signing-key.asc`.
+      `actions/setup/release-signing-key.asc`. The registry's dry run found the
+      GPG signature is not natively verifiable by aqua (checksum-only), so
+      releases now also carry GitHub build provenance
+      (`actions/attest-build-provenance` in `release.yml`); submit the entry
+      once a release with attestations is out.
 - [x] Create `actions/setup/action.yml`: inputs `version` (required, no
       `latest`) and `cosign-version`; download the release archive for the
       runner's OS/arch, verify it against the release checksums and the checksum
@@ -332,10 +336,9 @@ Automate both directions of the version flow so humans only review PRs.
 - [x] Outflow package rule that redirects `terraform-provider` lookups in
       consumer repos to the mirror datasource, so PRs can only reference
       mirrored versions.
-- [ ] Publish the inflow and outflow presets in `donaldgifford/renovate-config`.
-      **Deferred - human required:** a change to another repository. The presets
-      are `examples/governance/renovate/governance.json` and `consumer.json`
-      with the mirror URL parameterized.
+- [x] Publish the inflow and outflow presets in `donaldgifford/renovate-config`.
+      (`:sluice-inflow` and `:sluice-outflow(<mirror-url>)`, renovate-config
+      #19.)
 - [x] Add a standard, self-contained Renovate example under
       `examples/governance/renovate/`, based on our config but with no
       dependency on the org presets, so other users can copy it as is.
