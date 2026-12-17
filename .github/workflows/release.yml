@@ -44,6 +44,12 @@ jobs:
     runs-on: ubuntu-latest
     needs: bump-version
     if: needs.bump-version.outputs.skipped != 'true'
+    # id-token and attestations: build provenance for the archives below.
+    permissions:
+      contents: write
+      packages: write
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@v6
         with:
@@ -72,3 +78,13 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GPG_FINGERPRINT: ${{ secrets.GPG_FINGERPRINT }}
+
+      # Sigstore-signed SLSA build provenance, verifiable with
+      # `gh attestation verify` and natively by aqua/mise. The GPG signature
+      # on checksums.txt stays: the setup action and manual installs use it.
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: |-
+            dist/*.tar.gz
+            dist/checksums.txt
