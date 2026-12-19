@@ -147,18 +147,15 @@ by line, against `ci.yml`, `release.yml`, and `.goreleaser.yml`:
 - [x] Amend DESIGN-0003: releases are archives only, with no container image.
 - [x] Document GitHub Releases as the public install path in the README: the
       setup action in CI and mise's `github:` backend on developer machines.
-- [ ] Add `sluice` to our internal tool registry as well. This is for our own
+- [x] Add `sluice` to our internal tool registry as well. This is for our own
       use only: the repo is public, so the public docs do not point at it.
-      `deferred - human required`: the entry lands in another repository
-      (`donaldgifford/Aqua-Registry`, private, or
-      `donaldgifford/forge-registry`, public), not this branch. The package is
-      the GitHub release: archives `sluice_{{version}}_{{os}}_{{arch}}.tar.gz`,
-      `checksums.txt`, and `checksums.txt.sig` from
-      `actions/setup/release-signing-key.asc`. The registry's dry run found the
-      GPG signature is not natively verifiable by aqua (checksum-only), so
-      releases now also carry GitHub build provenance
-      (`actions/attest-build-provenance` in `release.yml`); submit the entry
-      once a release with attestations is out.
+      (`donaldgifford/Aqua-Registry` #64, installable with mise as
+      `aqua:donaldgifford/sluice`. The registry's dry run first rated the
+      GPG-signed release checksum-only, so releases from v0.3.1 on carry GitHub
+      build provenance, and the entry verifies it with
+      `github_artifact_attestations`. It has a short-names exception approved
+      until 2027-03-17. Versions before v0.3.1 have no attestations and do not
+      install through it.)
 - [x] Create `actions/setup/action.yml`: inputs `version` (required, no
       `latest`) and `cosign-version`; download the release archive for the
       runner's OS/arch, verify it against the release checksums and the checksum
